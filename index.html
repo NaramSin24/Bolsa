@@ -191,6 +191,9 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
       <div class="row"><button id="bkExport">Guardar copia</button><button id="bkImport">Restaurar copia</button></div>
       <input type="file" id="bkFile" accept=".json,application/json" style="display:none">
     </div>
+    <div class="card"><h2>Diagnóstico</h2>
+      <p class="mut small">Si no llegan cotizaciones, pulsa aquí, espera a que ponga «Terminado» y manda una captura.</p>
+      <button id="diag">Comprobar conexión</button><div id="diagRes" class="small" style="margin-top:10px;line-height:1.7"></div></div>
     <div class="card"><h2>Acerca de</h2>
       <p class="mut small">Cotizaciones de Yahoo Finanzas, normalmente con unos 15 minutos de retraso. Gráficos: TradingView Lightweight Charts™ (licencia Apache 2.0). Simulación para aprender: no es asesoramiento.</p>
       <p class="mut small">Versión <b id="verTxt"></b>.</p><button id="forzarAct">Buscar actualización</button></div>
@@ -272,7 +275,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 
 <script src="lw-charts.js"></script>
 <script>
-const APP_VER='1 · 7 dic 2026';
+const APP_VER='2 · 7 dic 2026';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
@@ -302,10 +305,16 @@ const PROX=[
   u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u),
   u=>'https://corsproxy.io/?url='+encodeURIComponent(u),
   u=>'https://api.cors.lol/?url='+encodeURIComponent(u),
+  [u=>'https://r.jina.ai/'+u,async r=>{const t=await r.text(),a=t.indexOf('{'),b=t.lastIndexOf('}');return a>=0?t.slice(a,b+1):t}],
 ];
+const PROX_N=['allorigins','allorigins-json','codetabs','corsproxy','cors.lol','jina'];
 async function via(p,u,ms,sig){const [mk,ext]=Array.isArray(p)?p:[p];const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);if(sig)sig.addEventListener('abort',()=>c.abort());
-  try{const r=await fetch(mk(u),{signal:c.signal});if(!r.ok)throw 0;const tx=ext?await ext(r):await r.text();const j=JSON.parse(tx);if(!j||j.chart&&j.chart.error&&!j.chart.result)throw 0;return j}finally{clearTimeout(t)}}
-async function getJSON(u,ms=12000){const ab=new AbortController();try{const j=await Promise.any(PROX.map(p=>via(p,u,ms,ab.signal)));ab.abort();return j}catch(e){return null}}
+  try{const r=await fetch(mk(u),{signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);const tx=ext?await ext(r):await r.text();let j;try{j=JSON.parse(tx)}catch(e){throw new Error('no es JSON: '+tx.slice(0,50))}
+    if(!j||j.chart&&j.chart.error&&!j.chart.result)throw new Error('Yahoo: '+((j&&j.chart&&j.chart.error&&j.chart.error.description)||'error'));
+    if(j.finance&&j.finance.error)throw new Error('Yahoo: '+j.finance.error.description);return j}finally{clearTimeout(t)}}
+async function getJSON(u,ms=12000){
+  for(const url of [u,u.replace('query1.','query2.')]){const ab=new AbortController();try{const j=await Promise.any(PROX.map(p=>via(p,url,ms,ab.signal)));ab.abort();return j}catch(e){}}
+  return null}
 const YH='https://query1.finance.yahoo.com';
 async function chart(sym,q){const j=await getJSON(YH+'/v8/finance/chart/'+encodeURIComponent(sym)+'?'+q);const r=j&&j.chart&&j.chart.result&&j.chart.result[0];return r||null}
 function barras(r){const ts=r.timestamp||[],q=(r.indicators&&r.indicators.quote&&r.indicators.quote[0])||{},out=[];
@@ -785,6 +794,11 @@ $('mOk').onclick=()=>{const v=num($('mImp').value);if(!v)return;if(v<0&&-v>resum
 $('bkExport').onclick=()=>descargar(new Blob([JSON.stringify({app:'bolsa',version:1,datos:S},null,1)],{type:'application/json'}),'bolsa-'+hoyISO()+'.json');
 $('bkImport').onclick=()=>$('bkFile').click();
 $('bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text()),d=j.datos||j;if(!d.cfg||!d.pos)throw 0;if(!confirm('Se sustituirá todo por la copia. ¿Seguir?'))return;localStorage.setItem(KEY,JSON.stringify(d));load();renderAll();toast('Copia restaurada');actualizar(false)}catch(err){toast('Ese archivo no es una copia de Bolsa',1)}};
+$('diag').onclick=async()=>{const res=$('diagRes'),lin=[];const pinta=f=>res.innerHTML=lin.join('<br>')+(f?'':'<br><span class="mut">Probando… espera a «Terminado»</span>');pinta();
+  for(const host of ['query1','query2']){const u='https://'+host+'.finance.yahoo.com/v8/finance/chart/AAPL?interval=1d&range=5d';
+    await Promise.all(PROX.map(async(p,i)=>{const t0=Date.now();let txt;try{const j=await via(p,u,12000);const m=j.chart.result[0].meta;txt='✅ '+PROX_N[i]+' ('+host+') · AAPL '+m.regularMarketPrice}
+      catch(e){txt='❌ '+PROX_N[i]+' ('+host+') · '+esc(e.name==='AbortError'?'no contesta':e.message||'bloqueado')}lin.push(txt+' · '+(Date.now()-t0)+' ms');pinta()}))}
+  lin.push('<b>Terminado</b>');pinta(1)};
 $('forzarAct').onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)if(r.scope.includes('/Bolsa'))await r.unregister();const ks=await caches.keys();for(const k of ks)if(k.startsWith('bolsa-v'))await caches.delete(k)}catch(e){}location.reload()};
 
 /* ================= Navegación ================= */
