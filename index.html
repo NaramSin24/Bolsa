@@ -275,7 +275,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 
 <script src="lw-charts.js"></script>
 <script>
-const APP_VER='2 · 7 dic 2026';
+const APP_VER='3 · 7 dic 2026';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
@@ -312,8 +312,12 @@ async function via(p,u,ms,sig){const [mk,ext]=Array.isArray(p)?p:[p];const c=new
   try{const r=await fetch(mk(u),{signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);const tx=ext?await ext(r):await r.text();let j;try{j=JSON.parse(tx)}catch(e){throw new Error('no es JSON: '+tx.slice(0,50))}
     if(!j||j.chart&&j.chart.error&&!j.chart.result)throw new Error('Yahoo: '+((j&&j.chart&&j.chart.error&&j.chart.error.description)||'error'));
     if(j.finance&&j.finance.error)throw new Error('Yahoo: '+j.finance.error.description);return j}finally{clearTimeout(t)}}
+// Recuerda qué intermediario funciona en este móvil y lo prueba primero (menos peticiones, más rápido)
+let proxOK=localStorage.getItem('bolsa_prox');proxOK=proxOK==null?null:+proxOK;
 async function getJSON(u,ms=12000){
-  for(const url of [u,u.replace('query1.','query2.')]){const ab=new AbortController();try{const j=await Promise.any(PROX.map(p=>via(p,url,ms,ab.signal)));ab.abort();return j}catch(e){}}
+  if(proxOK!=null&&PROX[proxOK]){try{return await via(PROX[proxOK],u,ms)}catch(e){}}
+  for(const url of [u,u.replace('query1.','query2.')]){const ab=new AbortController();
+    try{const j=await Promise.any(PROX.map((p,i)=>via(p,url,ms,ab.signal).then(x=>{if(proxOK!==i){proxOK=i;localStorage.setItem('bolsa_prox',i)}return x})));ab.abort();return j}catch(e){}}
   return null}
 const YH='https://query1.finance.yahoo.com';
 async function chart(sym,q){const j=await getJSON(YH+'/v8/finance/chart/'+encodeURIComponent(sym)+'?'+q);const r=j&&j.chart&&j.chart.result&&j.chart.result[0];return r||null}
@@ -466,14 +470,16 @@ function cobrarPrestamo(){const res=resumen(),dias=(Date.now()-(S.ultPrest||Date
 let act=false;
 async function actualizar(manual){
   if(act)return;act=true;$('bAct').style.opacity=.35;$('estado').textContent='Actualizando…';
-  const syms=[...new Set([...Object.keys(S.pos),...S.watch,...S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.sym),...S.alertas.filter(a=>a.on).map(a=>a.sym),...IND.map(x=>x[0])])];
+  const verMer=$('vMer').classList.contains('on')||manual;
+  const syms=[...new Set([...Object.keys(S.pos),...S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.sym),...S.alertas.filter(a=>a.on).map(a=>a.sym),...(verMer?[...S.watch,...IND.map(x=>x[0])]:[])])]
+    .filter(s=>!S.info[s]||Date.now()-(S.info[s].act||0)>45e3);
   let ok=0;const cola=[...syms];
   await Promise.all([1,2,3,4].map(async()=>{while(cola.length){const s=cola.shift();if(await cotizar(s))ok++}}));
   for(const m of new Set(Object.values(S.pos).map(p=>p.mon).concat(S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.mon))))await tasa(m);
   let ej=0,ev=0;try{ej=await revisarOrdenes()}catch(e){console.log(e)}try{ev=await revisarEventos()}catch(e){console.log(e)}
   cobrarPrestamo();comprobarAlertas();foto();
   S.ult=Date.now();save();act=false;$('bAct').style.opacity=1;pintaEstado();renderAll();
-  if(!ok&&syms.length)toast('No llegan cotizaciones. Prueba en un rato.',1);
+  if(!ok&&syms.length>0&&!syms.every(s=>S.info[s]&&S.info[s].precio!=null))toast('No llegan cotizaciones. Prueba en un rato.',1);
   else if(ej)toast(ej+' orden'+(ej>1?'es':'')+' ejecutada'+(ej>1?'s':''));
   else if(ev)toast('Hay '+ev+' dividendo'+(ev>1?'s':'')+' o split nuevo');
   else if(manual)toast('Actualizado');
@@ -803,7 +809,7 @@ $('forzarAct').onclick=async()=>{try{const rs=await navigator.serviceWorker.getR
 
 /* ================= Navegación ================= */
 const TIT={vCar:'Cartera',vMer:'Mercado',vOrd:'Órdenes',vRes:'Resultados',vAju:'Ajustes'};
-function show(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('tit').textContent=TIT[v];renderAll();scrollTo(0,0)}
+function show(v){if(v==='vMer'&&!act)setTimeout(()=>actualizar(false),50);document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('tit').textContent=TIT[v];renderAll();scrollTo(0,0)}
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
 function renderAll(){renderCar();renderOrd();if($('vMer').classList.contains('on'))renderMer();if($('vRes').classList.contains('on'))renderRes();if($('vAju').classList.contains('on'))renderAju()}
 $('bAct').onclick=()=>actualizar(true);
