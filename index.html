@@ -167,6 +167,9 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
       <p class="mut small" style="margin:6px 0">Acciones de EE. UU. desde 1.000 millones de capitalización que negocian al menos 5 millones de dólares al día, analizadas cada noche.</p>
       <details><summary class="small">Cambiar filtros</summary><div id="bqFil"></div></details>
       <button class="pri mt" id="bqBtn" style="width:100%">Buscar</button><div id="bqRes"></div></div>
+    <div class="card"><h2>Avisos por correo</h2>
+      <p class="mut small" style="margin:6px 0">Para recibir otra vez el último aviso: abre GitHub, toca <b>Run workflow</b> y confirma.</p>
+      <a href="https://github.com/NaramSin24/Bolsa/actions/workflows/buscador.yml" target="_blank" rel="noopener"><button class="mt" style="width:100%">Reenviar último aviso</button></a></div>
     <div class="card"><h2>Momentum (Clenow)</h2>
       <label for="rSyms">Tu universo (hasta 30 valores)</label><textarea id="rSyms" autocapitalize="characters" placeholder="STX, MU, WDC, VRT"></textarea>
       <button class="pri mt" id="rBtn" style="width:100%">Ordenar por momentum</button><div id="rRes"></div></div>
@@ -333,7 +336,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <script src="metodos.js"></script>
 <script src="sistema.js"></script>
 <script>
-const APP_VER='5 · 27 dic 2026';
+const APP_VER='6 · 27 dic 2026';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
@@ -904,7 +907,7 @@ $('bAct').onclick=()=>actualizar(true);
 <script>
 /* ================= Arranque ================= */
 load();
-{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('App actualizada: buscador de acciones'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
+{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('App actualizada: reenvío de avisos'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
 if(!S.hist.length)foto();renderAll();pintaEstado();
 actualizar(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(S.ult||0)>2*6e4)actualizar(false)});

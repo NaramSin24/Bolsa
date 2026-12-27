@@ -2,7 +2,7 @@
 const {filtrosSistema,filtrar}=require('../buscador.js');
 const CERCA=3,MAX=10; // «a punto de romper»: a un 3 % o menos del pivote
 function aviso(j,dueno){
-  const filas=j.filas.map(x=>Object.fromEntries(j.campos.map((c,i)=>[c,x[i]]))),cfg=filtrosSistema();
+  const filas=j.filas.map(x=>Object.fromEntries(j.campos.map((c,i)=>[c,x[i]]))),cfg=Object.assign(filtrosSistema(),{roic:''}); // los avisos no exigen ROIC
   const roto=filtrar(filas.filter(f=>f.rompe&&(f.p-f.stop)/f.p<=0.08),Object.assign({},cfg,{bajo:'',stop:'',apto:false})).ok;
   const cerca=filtrar(filas.filter(f=>!f.rompe),Object.assign({},cfg,{bajo:CERCA})).ok;
   if(!roto.length&&!cerca.length)return'';

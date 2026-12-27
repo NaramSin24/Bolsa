@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '17 22 * * 1-5'   # tras el cierre de Nueva York
   workflow_dispatch:
+    inputs:
+      reenviar:
+        description: 'Solo reenviar el último aviso por correo'
+        type: boolean
+        default: true
   push:
     branches: [main]
     paths: ['scan/**', '.github/workflows/buscador.yml']
@@ -10,10 +15,11 @@ permissions:
   contents: write
   issues: write
 concurrency:
-  group: buscador
+  group: buscador-${{ inputs.reenviar }}
   cancel-in-progress: true
 jobs:
   escanear:
+    if: ${{ !inputs.reenviar }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -44,3 +50,21 @@ jobs:
           gh issue list --state all --limit 30 --json title --jq '.[].title' | grep -qxF "$titulo" && exit 0
           gh issue list --state open --limit 30 --json number,title --jq '.[] | select(.title|startswith("Avisos al cierre")) | .number' | xargs -r -n1 gh issue close
           gh issue create --title "$titulo" --body-file "$RUNNER_TEMP/aviso.md"
+  reenviar:
+    if: ${{ inputs.reenviar }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Reenviar el último aviso
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DUENO: ${{ github.repository_owner }}
+        run: |
+          n=$(gh issue list --state all --limit 50 --json number,title --jq '[.[] | select(.title|startswith("Avisos al cierre"))][0].number // empty')
+          if [ -z "$n" ]; then
+            gh issue create --title "Prueba de aviso" --body "@$DUENO Todavía no se ha generado ningún aviso. Este correo es solo una prueba."
+          else
+            { echo "@$DUENO Reenvío del último aviso:"; echo; gh issue view "$n" --json body --jq .body; } > "$RUNNER_TEMP/r.md"
+            gh issue comment "$n" --body-file "$RUNNER_TEMP/r.md"
+          fi
