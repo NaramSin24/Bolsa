@@ -363,7 +363,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <script src="metodos.js"></script>
 <script src="sistema.js"></script>
 <script>
-const APP_VER='8 · 27 dic 2026';
+const APP_VER='9 · 27 dic 2026';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
@@ -663,14 +663,22 @@ function pintaVisor(){const sym=gSym,usa=esUSA(sym),tv=usa&&visor==='tv'&&naviga
   $('gTV').style.display=tv?'block':'none';$('gTV').innerHTML='';
   for(const id of ['gRangos','gMain','gSub','gLey','gInd'])$(id).style.display=tv?'none':'';
   if(!tv)return cargarGrafico();
+  montaTV(sym)}
+/* Visor: mensual; semanal si lleva menos de 2 años cotizando */
+async function montaTV(sym){
+  const datos=chart(sym,'interval=1d&range=1y');
+  datos.then(x=>{if(x&&sym===gSym)pintaStats(barras(x))});
+  let ini=S.info[sym]&&S.info[sym].alta;
+  if(!ini){const r=await Promise.race([datos,new Promise(f=>setTimeout(f,5000))]);ini=r&&r.meta&&r.meta.firstTradeDate;if(ini&&S.info[sym]){S.info[sym].alta=ini;save()}}
+  if(sym!==gSym||visor!=='tv')return;
+  const ipo=!!ini&&Date.now()/1000-ini<2*365.25*86400;
+  $('gTV').innerHTML='';
   const caja=document.createElement('div');caja.className='tradingview-widget-container';caja.style.height='100%';
-  caja.innerHTML='<div class="tradingview-widget-container__widget"></div><div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/" target="_blank" rel="noopener nofollow">Gráfico de TradingView</a> · con retraso</div>';
+  caja.innerHTML='<div class="tradingview-widget-container__widget"></div><div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/" target="_blank" rel="noopener nofollow">Gráfico de TradingView</a> · '+(ipo?'semanal (salida a bolsa reciente)':'mensual')+' · con retraso</div>';
   const s=document.createElement('script');s.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';s.async=true;
-  s.textContent=JSON.stringify({autosize:true,symbol:sym.replace('-','.'),interval:'D',timezone:'Europe/Madrid',theme:'dark',style:'1',locale:'es',allow_symbol_change:false,calendar:false,hide_side_toolbar:true,
-    studies:[{id:'MASimple@tv-basicstudies',inputs:{length:50}},{id:'MASimple@tv-basicstudies',inputs:{length:200}}]});
+  s.textContent=JSON.stringify({autosize:true,symbol:sym.replace('-','.'),interval:ipo?'W':'M',timezone:'Europe/Madrid',theme:'dark',style:'1',locale:'es',allow_symbol_change:false,calendar:false,hide_side_toolbar:true});
   s.onerror=()=>{if(sym===gSym){visor='propio';pintaVisor();toast('TradingView no carga; muestro tu gráfico',1)}};
-  caja.appendChild(s);$('gTV').appendChild(caja);
-  chart(sym,'interval=1d&range=1y').then(x=>{if(x&&sym===gSym)pintaStats(barras(x))})}
+  caja.appendChild(s);$('gTV').appendChild(caja)}
 $('gVisor').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;visor=b.dataset.v;try{localStorage.setItem('bolsa_visor',visor)}catch(x){}pintaVisor()};
 function pintaCab(){const i=S.info[gSym]||{},d=i.prev?(i.precio-i.prev):0,dp=i.prev?d*100/i.prev:0;
   $('gStar').textContent=S.watch.includes(gSym)?'★':'☆';
@@ -953,7 +961,7 @@ $('bAct').onclick=()=>actualizar(true);
 <script>
 /* ================= Arranque ================= */
 load();
-{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('App actualizada: visor de TradingView'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
+{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('App actualizada: gráficos en mensual'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
 if(!S.hist.length)foto();renderAll();pintaEstado();
 actualizar(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(S.ult||0)>2*6e4)actualizar(false)});
