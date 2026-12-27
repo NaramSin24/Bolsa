@@ -1,7 +1,7 @@
 /* Analiza cada noche las acciones de EE. UU. y escribe scan.json (lo ejecuta GitHub Actions). */
 const fs=require('fs');
 const S=require('../sistema.js');
-const MINCAP=+process.env.MINCAP||1e9,SALIDA=process.env.SALIDA||'scan.json';
+const MINCAP=+process.env.MINCAP||1e9,MINDV=5,SALIDA=process.env.SALIDA||'scan.json';
 const UA={'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36','Accept':'application/json'};
 const espera=ms=>new Promise(r=>setTimeout(r,ms));
 async function json(u,intentos=4){
@@ -10,11 +10,22 @@ async function json(u,intentos=4){
       if(r.ok)return await r.json();if(r.status===404)return null}catch(e){}
     await espera(1500*2**i)}
   return null}
-async function universo(){
-  const j=await json('https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=10000&download=true');
-  const rows=j&&j.data&&(j.data.rows||(j.data.table&&j.data.table.rows));if(!rows)throw new Error('No llega el listado de Nasdaq');
-  return rows.map(r=>({s:String(r.symbol).trim().replace('/','-'),n:String(r.name).replace(/ (Common Stock|Ordinary Shares?|Class [A-C] .*|American Depositary .*)$/i,''),cap:+String(r.marketCap||'').replace(/,/g,''),raw:String(r.name)}))
-    .filter(r=>r.cap>=MINCAP&&/^[A-Z]+(-[A-Z])?$/.test(r.s)&&!/\b(Warrants?|Units?|Rights?|Preferred|Notes)\b|%/i.test(r.raw))}
+const NO_ACCION=/\b(Warrants?|Units?|Rights?|Preferred|Notes|Debentures?|Fund)\b|%/i;
+const corto=n=>n.replace(/( - .*| (Common Stock|Ordinary Shares?|Class [A-C] .*|American Depositary .*))$/i,'');
+async function deNasdaq(){
+  const j=await json('https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=10000&download=true',2);
+  const rows=j&&j.data&&(j.data.rows||(j.data.table&&j.data.table.rows));if(!rows)return null;
+  return rows.filter(r=>+String(r.marketCap||'').replace(/,/g,'')>=MINCAP&&!NO_ACCION.test(r.name))
+    .map(r=>({s:String(r.symbol).trim().replace('/','-'),n:corto(String(r.name))})).filter(r=>/^[A-Z]+(-[A-Z])?$/.test(r.s))}
+/* Respaldo: directorio oficial de valores (sin capitalización; después se filtra por liquidez) */
+async function deDirectorio(){
+  const r=await fetch('https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqtraded.txt',{headers:{'User-Agent':UA['User-Agent']},signal:AbortSignal.timeout(60000)});
+  if(!r.ok)throw new Error('No llega ningún listado de valores (HTTP '+r.status+')');
+  const [cab,...lineas]=(await r.text()).trim().split(/\r?\n/),k=cab.split('|');
+  return lineas.map(l=>Object.fromEntries(l.split('|').map((v,i)=>[k[i],v])))
+    .filter(x=>x.ETF==='N'&&x['Test Issue']==='N'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(x.Symbol)&&!NO_ACCION.test(x['Security Name']))
+    .map(x=>({s:x.Symbol.replace('.','-'),n:corto(x['Security Name'])}))}
+async function universo(){const a=await deNasdaq();if(a&&a.length)return a;console.log('Nasdaq no responde: uso el directorio de valores');return deDirectorio()}
 function barras(r){const ts=r.timestamp||[],q=r.indicators.quote[0],g=(r.meta&&r.meta.gmtoffset)||0,out=[];
   for(let i=0;i<ts.length;i++)if(q.open[i]!=null&&q.high[i]!=null&&q.low[i]!=null&&q.close[i]!=null)out.push({t:ts[i],o:q.open[i],h:q.high[i],l:q.low[i],c:q.close[i],v:q.volume[i]||0,gmt:g});
   const tp=r.meta&&r.meta.currentTradingPeriod&&r.meta.currentTradingPeriod.regular,u=out[out.length-1];
@@ -52,7 +63,7 @@ async function main(){
   const uni=await universo();console.log('Universo:',uni.length);
   const filas=[];let fallos=0,fecha=0;
   await enParalelo(uni,5,async(u,k)=>{const bs=await diarias(u.s);if(!bs){fallos++;return}
-    const m=metricas(bs);if(m){filas.push(Object.assign({s:u.s,n:u.n},m));fecha=Math.max(fecha,bs[bs.length-1].t)}
+    const m=metricas(bs);if(m&&m.dv>=MINDV){filas.push(Object.assign({s:u.s,n:u.n},m));fecha=Math.max(fecha,bs[bs.length-1].t)}
     if(k%250===0)console.log(k,'revisados,',fallos,'sin datos')});
   if(fallos>uni.length*0.3)throw new Error(`Faltan ${fallos} de ${uni.length}: no se publica`);
   [...filas].sort((a,b)=>a.fuerza-b.fuerza).forEach((f,i,arr)=>f.rs=1+Math.round(98*i/Math.max(1,arr.length-1)));
