@@ -664,11 +664,11 @@ function pintaVisor(){const sym=gSym,usa=esUSA(sym),tv=usa&&visor==='tv'&&naviga
   for(const id of ['gRangos','gMain','gSub','gLey','gInd'])$(id).style.display=tv?'none':'';
   if(!tv)return cargarGrafico();
   const caja=document.createElement('div');caja.className='tradingview-widget-container';caja.style.height='100%';
-  caja.innerHTML='<div class="tradingview-widget-container__widget" style="height:calc(100% - 22px)"></div><div class="small mut" style="height:22px"><a href="https://www.tradingview.com/" target="_blank" rel="noopener nofollow">Gráfico de TradingView</a> · con retraso</div>';
+  caja.innerHTML='<div class="tradingview-widget-container__widget"></div><div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/" target="_blank" rel="noopener nofollow">Gráfico de TradingView</a> · con retraso</div>';
   const s=document.createElement('script');s.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';s.async=true;
   s.textContent=JSON.stringify({autosize:true,symbol:sym.replace('-','.'),interval:'D',timezone:'Europe/Madrid',theme:'dark',style:'1',locale:'es',allow_symbol_change:false,calendar:false,hide_side_toolbar:true,
     studies:[{id:'MASimple@tv-basicstudies',inputs:{length:50}},{id:'MASimple@tv-basicstudies',inputs:{length:200}}]});
-  s.onerror=()=>{if(sym===gSym){visor='propio';pintaVisor()}};
+  s.onerror=()=>{if(sym===gSym){visor='propio';pintaVisor();toast('TradingView no carga; muestro tu gráfico',1)}};
   caja.appendChild(s);$('gTV').appendChild(caja);
   chart(sym,'interval=1d&range=1y').then(x=>{if(x&&sym===gSym)pintaStats(barras(x))})}
 $('gVisor').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;visor=b.dataset.v;try{localStorage.setItem('bolsa_visor',visor)}catch(x){}pintaVisor()};
