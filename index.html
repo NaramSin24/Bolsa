@@ -212,6 +212,8 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 
   <!-- AJUSTES -->
   <section id="vAju" class="view">
+    <div class="card"><h2>Módulo privado</h2><p class="mut small" style="margin:6px 0 0">Un archivo tuyo que añade métodos. Se guarda solo en este móvil. Carga únicamente archivos de confianza: pueden leer los datos de la app.</p><p class="small" id="modTxt"></p>
+      <div class="row mt"><button id="modBtn">Cargar módulo</button><button class="dan" id="modQuitar" style="display:none">Quitar</button></div><input type="file" id="modFile" accept=".js,text/javascript" style="display:none"></div>
     <div class="card">
       <h2>Cuenta</h2>
       <label for="cCap">Capital inicial (€)</label><input id="cCap" type="number" inputmode="decimal">
@@ -363,7 +365,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <script src="metodos.js"></script>
 <script src="sistema.js"></script>
 <script>
-const APP_VER='9 · 27 dic 2026';
+const APP_VER='10 · 27 dic 2026';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
@@ -927,7 +929,7 @@ aj('cCap',t=>S.cfg.capital=num(t.value)||10000);aj('cMod',t=>S.cfg.com.modo=t.va
 aj('cFx',t=>S.cfg.fx=num(t.value));aj('cSlip',t=>S.cfg.slip=num(t.value));aj('cItf',t=>S.cfg.itf=t.checked);aj('cRet',t=>S.cfg.ret=num(t.value));aj('cFrac',t=>S.cfg.frac=t.checked);
 aj('cCorto',t=>{if(!t.checked&&Object.keys(S.pos).some(s=>cantidad(s)<0)){t.checked=true;return toast('Cierra antes tus posiciones en corto',1)}S.cfg.corto=t.checked});aj('cGar',t=>S.cfg.gar=num(t.value));aj('cPrest',t=>S.cfg.prest=num(t.value));
 $('reset').onclick=()=>{if(!confirm('¿Reiniciar la cuenta? Se borran posiciones, órdenes e historial y empiezas con '+eur(S.cfg.capital)+'. Se mantienen tus ajustes, seguimiento y alertas.'))return;
-  const keep={cortos:S.cortos,sis:{lista:sis().lista,universo:sis().universo,filtros:sis().filtros},metodos:S.metodos,cfg:S.cfg,watch:S.watch,alertas:S.alertas,info:S.info};S=Object.assign(nuevo(),keep);S.cash=S.depositos=S.cfg.capital;foto();save();renderAll();toast('Cuenta reiniciada')};
+  const keep={cortos:S.cortos,priv:S.priv,sis:{lista:sis().lista,universo:sis().universo,filtros:sis().filtros},metodos:S.metodos,cfg:S.cfg,watch:S.watch,alertas:S.alertas,info:S.info};S=Object.assign(nuevo(),keep);S.cash=S.depositos=S.cfg.capital;foto();save();renderAll();toast('Cuenta reiniciada')};
 $('ingreso').onclick=()=>{$('mImp').value='';$('mModal').classList.add('on')};$('mClose').onclick=()=>$('mModal').classList.remove('on');
 $('mOk').onclick=()=>{const v=num($('mImp').value);if(!v)return;if(v<0&&-v>resumen().disponible)return toast('No tienes tanto disponible',1);S.cash+=v;S.depositos+=v;S.movs.push({id:nid('m'),t:Date.now(),tipo:v>0?'ingreso':'retirada',eur:v,nota:v>0?'Ingreso de dinero':'Retirada de dinero'});foto();save();$('mModal').classList.remove('on');renderAll();toast('Hecho')};
 $('bkExport').onclick=()=>descargar(new Blob([JSON.stringify({app:'bolsa',version:1,datos:S},null,1)],{type:'application/json'}),'bolsa-'+hoyISO()+'.json');
@@ -958,11 +960,12 @@ $('bAct').onclick=()=>actualizar(true);
 <script src="vista-buscador.js"></script>
 <script src="cortos.js"></script>
 <script src="vista-cortos.js"></script>
+<script src="modulo.js"></script>
 <script>
 /* ================= Arranque ================= */
 load();
-{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('App actualizada: gráficos en mensual'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
-if(!S.hist.length)foto();renderAll();pintaEstado();
+{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('App actualizada: módulos en Ajustes'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
+if(!S.hist.length)foto();cargarModulo();renderAll();pintaEstado();
 actualizar(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(S.ult||0)>2*6e4)actualizar(false)});
 setInterval(()=>{pintaEstado();if(!document.hidden&&Object.keys(S.pos).some(abierto)&&Date.now()-(S.ult||0)>3*6e4)actualizar(false)},6e4);
