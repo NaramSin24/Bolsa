@@ -163,6 +163,10 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
   <section id="vMet" class="view">
     <div class="card" id="gReg"></div>
     <div class="card"><div class="between"><h2>Lista de la semana</h2><button class="sm fit" id="wNuevo">Añadir</button></div><div id="wLista"></div></div>
+    <div class="card"><div class="between"><h2>Buscador de acciones</h2><button class="sm fit" id="bqReset">Filtros del sistema</button></div>
+      <p class="mut small" style="margin:6px 0">Acciones de EE. UU. desde 1.000 millones de capitalización, analizadas cada noche.</p>
+      <details><summary class="small">Cambiar filtros</summary><div id="bqFil"></div></details>
+      <button class="pri mt" id="bqBtn" style="width:100%">Buscar</button><div id="bqRes"></div></div>
     <div class="card"><h2>Momentum (Clenow)</h2>
       <label for="rSyms">Tu universo (hasta 30 valores)</label><textarea id="rSyms" autocapitalize="characters" placeholder="STX, MU, WDC, VRT"></textarea>
       <button class="pri mt" id="rBtn" style="width:100%">Ordenar por momentum</button><div id="rRes"></div></div>
@@ -211,11 +215,15 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
       <div class="row"><button id="bkExport">Guardar copia</button><button id="bkImport">Restaurar copia</button></div>
       <input type="file" id="bkFile" accept=".json,application/json" style="display:none">
     </div>
+    <div class="card"><h2>Precio en tiempo real (opcional)</h2>
+      <p class="mut small">Crea una cuenta gratuita en finnhub.io y pega aquí tu clave. Solo para acciones de EE. UU. Se guarda en este móvil y no entra en la copia de seguridad.</p>
+      <input id="cFinn" type="password" autocomplete="off" autocapitalize="off" placeholder="Clave de Finnhub">
+      <div id="finnRes" class="small mt"></div></div>
     <div class="card"><h2>Diagnóstico</h2>
       <p class="mut small">Si no llegan cotizaciones, pulsa aquí, espera a que ponga «Terminado» y manda una captura.</p>
       <button id="diag">Comprobar conexión</button><div id="diagRes" class="small" style="margin-top:10px;line-height:1.7"></div></div>
     <div class="card"><h2>Acerca de</h2>
-      <p class="mut small">Cotizaciones de Yahoo Finanzas, normalmente con unos 15 minutos de retraso. Gráficos: TradingView Lightweight Charts™ (licencia Apache 2.0). Simulación para aprender: no es asesoramiento.</p>
+      <p class="mut small">Cotizaciones de Yahoo Finanzas, normalmente con unos 15 minutos de retraso; con clave de Finnhub, en vivo para EE. UU. Gráficos: TradingView Lightweight Charts™ (licencia Apache 2.0). Simulación para aprender: no es asesoramiento.</p>
       <p class="mut small">Versión <b id="verTxt"></b>.</p><button id="forzarAct">Buscar actualización</button></div>
   </section>
 </main>
@@ -325,7 +333,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <script src="metodos.js"></script>
 <script src="sistema.js"></script>
 <script>
-const APP_VER='4 · 27 dic 2026';
+const APP_VER='5 · 27 dic 2026';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
@@ -373,11 +381,21 @@ const YH='https://query1.finance.yahoo.com';
 async function chart(sym,q){const j=await getJSON(YH+'/v8/finance/chart/'+encodeURIComponent(sym)+'?'+q);const r=j&&j.chart&&j.chart.result&&j.chart.result[0];return r||null}
 function barras(r){const ts=r.timestamp||[],q=(r.indicators&&r.indicators.quote&&r.indicators.quote[0])||{},out=[];
   for(let i=0;i<ts.length;i++){const o=q.open[i],h=q.high[i],l=q.low[i],c=q.close[i];if(o==null||h==null||l==null||c==null)continue;out.push({t:ts[i],o,h,l,c,v:(q.volume||[])[i]||0})}return out}
+/* Finnhub: precio en vivo de acciones de EE. UU. con la clave del usuario */
+const claveFinn=()=>localStorage.getItem('bolsa_finnhub')||'';
+const esUSA=sym=>/^[A-Z]{1,5}(-[A-Z])?$/.test(sym);
+async function finnhub(sym){const c=new AbortController(),t=setTimeout(()=>c.abort(),6000);
+  try{const r=await fetch('https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(sym.replace('-','.'))+'&token='+encodeURIComponent(claveFinn()),{signal:c.signal});
+    if(!r.ok)return null;const j=await r.json();return j&&j.c>0&&j.t>0?j:null}catch(e){return null}finally{clearTimeout(t)}}
 async function cotizar(sym){
-  const r=await chart(sym,'interval=1d&range=5d');if(!r||!r.meta)return null;const m=r.meta;
+  const vivo=claveFinn()&&esUSA(sym)?await finnhub(sym):null,ya=S.info[sym];
+  // con precio en vivo, Yahoo solo hace falta una vez cada 6 h (divisa y horario)
+  if(vivo&&ya&&ya.mon==='USD'&&Date.now()-(ya.meta||0)<6*36e5)return Object.assign(ya,{precio:vivo.c,prev:vivo.pc,t:vivo.t*1000,act:Date.now()});
+  const r=await chart(sym,'interval=1d&range=5d&_='+Math.floor(Date.now()/6e4));if(!r||!r.meta)return null;const m=r.meta;
   const tp=m.currentTradingPeriod&&m.currentTradingPeriod.regular;
   const inf=S.info[sym]=Object.assign(S.info[sym]||{},{precio:m.regularMarketPrice,prev:m.chartPreviousClose??m.previousClose,t:(m.regularMarketTime||0)*1000,mon:m.currency||'USD',
-    nombre:(S.info[sym]||{}).nombre||m.longName||m.shortName||sym,exch:m.fullExchangeName||m.exchangeName||'',ini:tp?tp.start*1000:0,fin:tp?tp.end*1000:0,tipo:m.instrumentType||'',gmt:m.gmtoffset||0,act:Date.now()});
+    nombre:(S.info[sym]||{}).nombre||m.longName||m.shortName||sym,exch:m.fullExchangeName||m.exchangeName||'',ini:tp?tp.start*1000:0,fin:tp?tp.end*1000:0,tipo:m.instrumentType||'',gmt:m.gmtoffset||0,act:Date.now(),meta:Date.now()});
+  if(vivo&&inf.mon==='USD')Object.assign(inf,{precio:vivo.c,prev:vivo.pc,t:vivo.t*1000});
   return inf}
 const abierto=sym=>{const i=S.info[sym];if(!i||!i.ini)return false;const n=Date.now();return n>=i.ini&&n<=i.fin};
 async function buscar(q){const j=await getJSON(YH+'/v1/finance/search?quotesCount=12&newsCount=0&lang=es-ES&region=ES&q='+encodeURIComponent(q));
@@ -854,12 +872,15 @@ aj('cCap',t=>S.cfg.capital=num(t.value)||10000);aj('cMod',t=>S.cfg.com.modo=t.va
 aj('cFx',t=>S.cfg.fx=num(t.value));aj('cSlip',t=>S.cfg.slip=num(t.value));aj('cItf',t=>S.cfg.itf=t.checked);aj('cRet',t=>S.cfg.ret=num(t.value));aj('cFrac',t=>S.cfg.frac=t.checked);
 aj('cCorto',t=>{if(!t.checked&&Object.keys(S.pos).some(s=>cantidad(s)<0)){t.checked=true;return toast('Cierra antes tus posiciones en corto',1)}S.cfg.corto=t.checked});aj('cGar',t=>S.cfg.gar=num(t.value));aj('cPrest',t=>S.cfg.prest=num(t.value));
 $('reset').onclick=()=>{if(!confirm('¿Reiniciar la cuenta? Se borran posiciones, órdenes e historial y empiezas con '+eur(S.cfg.capital)+'. Se mantienen tus ajustes, seguimiento y alertas.'))return;
-  const keep={sis:{lista:sis().lista,universo:sis().universo},metodos:S.metodos,cfg:S.cfg,watch:S.watch,alertas:S.alertas,info:S.info};S=Object.assign(nuevo(),keep);S.cash=S.depositos=S.cfg.capital;foto();save();renderAll();toast('Cuenta reiniciada')};
+  const keep={sis:{lista:sis().lista,universo:sis().universo,filtros:sis().filtros},metodos:S.metodos,cfg:S.cfg,watch:S.watch,alertas:S.alertas,info:S.info};S=Object.assign(nuevo(),keep);S.cash=S.depositos=S.cfg.capital;foto();save();renderAll();toast('Cuenta reiniciada')};
 $('ingreso').onclick=()=>{$('mImp').value='';$('mModal').classList.add('on')};$('mClose').onclick=()=>$('mModal').classList.remove('on');
 $('mOk').onclick=()=>{const v=num($('mImp').value);if(!v)return;if(v<0&&-v>resumen().disponible)return toast('No tienes tanto disponible',1);S.cash+=v;S.depositos+=v;S.movs.push({id:nid('m'),t:Date.now(),tipo:v>0?'ingreso':'retirada',eur:v,nota:v>0?'Ingreso de dinero':'Retirada de dinero'});foto();save();$('mModal').classList.remove('on');renderAll();toast('Hecho')};
 $('bkExport').onclick=()=>descargar(new Blob([JSON.stringify({app:'bolsa',version:1,datos:S},null,1)],{type:'application/json'}),'bolsa-'+hoyISO()+'.json');
 $('bkImport').onclick=()=>$('bkFile').click();
 $('bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text()),d=j.datos||j;if(!d.cfg||!d.pos)throw 0;if(!confirm('Se sustituirá todo por la copia. ¿Seguir?'))return;localStorage.setItem(KEY,JSON.stringify(d));load();renderAll();toast('Copia restaurada');actualizar(false)}catch(err){toast('Ese archivo no es una copia de Bolsa',1)}};
+$('cFinn').value=claveFinn();
+$('cFinn').onchange=async e=>{const v=e.target.value.trim(),res=$('finnRes');if(!v){localStorage.removeItem('bolsa_finnhub');res.textContent='Clave borrada.';return}
+  localStorage.setItem('bolsa_finnhub',v);res.textContent='Probando…';const q=await finnhub('AAPL');res.textContent=q?'✅ Funciona · AAPL '+q.c:'❌ No responde: revisa la clave.'};
 $('diag').onclick=async()=>{const res=$('diagRes'),lin=[];const pinta=f=>res.innerHTML=lin.join('<br>')+(f?'':'<br><span class="mut">Probando… espera a «Terminado»</span>');pinta();
   for(const host of ['query1','query2']){const u='https://'+host+'.finance.yahoo.com/v8/finance/chart/AAPL?interval=1d&range=5d';
     await Promise.all(PROX.map(async(p,i)=>{const t0=Date.now();let txt;try{const j=await via(p,u,12000);const m=j.chart.result[0].meta;txt='✅ '+PROX_N[i]+' ('+host+') · AAPL '+m.regularMarketPrice}
@@ -878,10 +899,12 @@ $('bAct').onclick=()=>actualizar(true);
 </script>
 <script src="vista-metodos.js"></script>
 <script src="vista-sistema.js"></script>
+<script src="buscador.js"></script>
+<script src="vista-buscador.js"></script>
 <script>
 /* ================= Arranque ================= */
 load();
-{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('App actualizada: nueva pestaña Sistema'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
+{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('App actualizada: buscador de acciones'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
 if(!S.hist.length)foto();renderAll();pintaEstado();
 actualizar(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(S.ult||0)>2*6e4)actualizar(false)});

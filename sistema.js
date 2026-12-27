@@ -65,4 +65,4 @@ function probarSistema(valores,regimen,o){
   let racha=0,peor=0;for(const x of ops){racha=x.pl<=0?racha+1:0;peor=Math.max(peor,racha)}
   return{ops,abiertas:pos.size,rent:(capital()-o.capital)*100/o.capital,dd,peor,ganadoras:gan.length,
     r:ops.length?ops.reduce((s,x)=>s+x.r,0)/ops.length:0,factor:sm(per)?sm(gan)/Math.abs(sm(per)):null}}
-if(typeof module!=='undefined')module.exports={SIS0,momento,pivote,stopValido,rupturaConfirmada,cierreSesion,sesion,probarSistema,finSemana,dia};
+if(typeof module!=='undefined')module.exports={SIS0,dia,mediaC,volMedio,momento,pivote,stopValido,rupturaConfirmada,cierreSesion,sesion,probarSistema,finSemana};

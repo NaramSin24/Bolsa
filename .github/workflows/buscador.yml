@@ -1,0 +1,46 @@
+name: Buscador
+on:
+  schedule:
+    - cron: '17 22 * * 1-5'   # tras el cierre de Nueva York
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scan/**', '.github/workflows/buscador.yml']
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: buscador
+  cancel-in-progress: true
+jobs:
+  escanear:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scan/escanear.js
+        env:
+          SALIDA: ${{ runner.temp }}/scan.json
+      - name: Publicar en la rama "datos" (sin historial)
+        run: |
+          mkdir "$RUNNER_TEMP/pub" && cp "$RUNNER_TEMP/scan.json" "$RUNNER_TEMP/pub/"
+          cd "$RUNNER_TEMP/pub"
+          git init -q -b datos
+          git config user.name "buscador" && git config user.email "actions@users.noreply.github.com"
+          git add scan.json && git commit -qm "Datos del $(date -u +%F)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" datos
+      - name: Avisar por correo (mediante una incidencia de GitHub)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DUENO: ${{ github.repository_owner }}
+        run: |
+          node scan/avisos.js "$RUNNER_TEMP/scan.json" > "$RUNNER_TEMP/aviso.md"
+          [ -s "$RUNNER_TEMP/aviso.md" ] || exit 0
+          titulo="Avisos al cierre del $(node -p "require('$RUNNER_TEMP/scan.json').fecha")"
+          # no repetir el aviso de un mismo cierre
+          gh issue list --state all --limit 30 --json title --jq '.[].title' | grep -qxF "$titulo" && exit 0
+          gh issue list --state open --limit 30 --json number,title --jq '.[] | select(.title|startswith("Avisos al cierre")) | .number' | xargs -r -n1 gh issue close
+          gh issue create --title "$titulo" --body-file "$RUNNER_TEMP/aviso.md"
