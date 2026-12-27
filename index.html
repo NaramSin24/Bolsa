@@ -159,6 +159,26 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
     <div class="card"><h2>Fiscalidad (estimación)</h2><div id="fisc" class="mt"></div></div>
   </section>
 
+  <!-- MÉTODOS -->
+  <section id="vMet" class="view">
+    <div class="card" id="gReg"></div>
+    <div class="card"><div class="between"><h2>Lista de la semana</h2><button class="sm fit" id="wNuevo">Añadir</button></div><div id="wLista"></div></div>
+    <div class="card"><h2>Momentum (Clenow)</h2>
+      <label for="rSyms">Tu universo (hasta 30 valores)</label><textarea id="rSyms" autocapitalize="characters" placeholder="STX, MU, WDC, VRT"></textarea>
+      <button class="pri mt" id="rBtn" style="width:100%">Ordenar por momentum</button><div id="rRes"></div></div>
+    <div class="card"><h2>Probar tu sistema</h2><p class="mut small" style="margin:6px 0">Cartera conjunta con los valores de arriba.</p>
+      <label for="sAnos">Periodo</label><select id="sAnos"><option value="2">2 años</option><option value="5" selected>5 años</option><option value="10">10 años</option></select>
+      <button class="pri mt" id="sBtn" style="width:100%">Probar el sistema</button><div id="sRes"></div></div>
+    <div class="card"><h2>Diario del sistema</h2><div id="dRes" class="mt"></div></div>
+    <div class="card"><div class="between"><h2>Otros métodos</h2><button class="sm fit" id="mNuevo">Nuevo</button></div><div id="mLista"></div></div>
+    <div class="card"><h2>Prueba con el pasado</h2>
+      <label for="pMet">Método</label><select id="pMet"></select>
+      <label for="pSyms">Valores (hasta 15, separados por comas)</label><textarea id="pSyms" autocapitalize="characters" placeholder="AAPL, SAN.MC"></textarea>
+      <label for="pAnos">Periodo</label><select id="pAnos"><option value="2">2 años</option><option value="5" selected>5 años</option><option value="10">10 años</option></select>
+      <button class="pri mt" id="pBtn" style="width:100%">Probar</button><div id="pRes"></div></div>
+    <div class="card"><h2>Tus operaciones por método</h2><div id="mReal" class="mt"></div></div>
+  </section>
+
   <!-- AJUSTES -->
   <section id="vAju" class="view">
     <div class="card">
@@ -205,6 +225,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
   <button data-v="vMer"><span class="i">🔎</span>Mercado</button>
   <button data-v="vOrd"><span class="i">📋</span>Órdenes<span class="badge" id="nPend" style="display:none"></span></button>
   <button data-v="vRes"><span class="i">📊</span>Resultados</button>
+  <button data-v="vMet"><span class="i">🧭</span>Sistema</button>
   <button data-v="vAju"><span class="i">⚙️</span>Ajustes</button>
 </nav>
 
@@ -252,6 +273,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
   </div>
   <label>Validez</label>
   <div class="seg" id="oVal"><button data-v="dia">Solo hoy</button><button data-v="gtc" class="on">Hasta cancelar</button></div>
+  <label for="oMet">Método</label><select id="oMet"></select>
   <label for="oNota">Motivo / notas (para tu diario)</label>
   <textarea id="oNota" placeholder="Ej.: rotura de resistencia en 82 con volumen; soporte 72,8"></textarea>
   <div class="resumen" id="oResumen"></div>
@@ -271,11 +293,39 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
   <button class="pri mt" id="mOk" style="width:100%">Aplicar</button>
 </div></div>
 
+<!-- Método -->
+<div class="modal" id="fModal"><div class="sheet">
+  <div class="shead"><h2>Método</h2><button class="sm fit" id="fClose">Cerrar</button></div>
+  <label>Nombre</label><input id="f_nombre">
+  <label>Entrada</label><select id="f_entrada"><option value="ruptura">Ruptura: cierra sobre el máximo de N días</option><option value="media">Recupera la media de N días</option><option value="rsi">RSI 14 vuelve a subir de 30</option></select>
+  <div class="row"><div><label>N (días)</label><input id="f_n" type="number" inputmode="decimal" step="any"></div><div><label>Riesgo por operación (%)</label><input id="f_riesgo" type="number" inputmode="decimal" step="any"></div></div>
+  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="f_tendencia" style="width:auto"> Solo si cotiza sobre la media de 200</label>
+  <label>Stop</label><select id="f_stopTipo"><option value="soporte">Por debajo del soporte</option><option value="pct">Porcentaje bajo la entrada</option></select>
+  <div class="row"><div><label>Margen o stop (%)</label><input id="f_stopV" type="number" inputmode="decimal" step="any"></div><div><label>Soporte: mínimo de (días)</label><input id="f_stopN" type="number" inputmode="decimal" step="any"></div></div>
+  <label>Salida (0 = no se usa)</label>
+  <div class="row"><div><label>Objetivo (R)</label><input id="f_objetivo" type="number" inputmode="decimal" step="any"></div><div><label>Cierra bajo media</label><input id="f_salidaMedia" type="number" inputmode="decimal" step="any"></div><div><label>Máx. días</label><input id="f_maxDias" type="number" inputmode="decimal" step="any"></div></div>
+  <button class="pri mt" id="fGuardar" style="width:100%">Guardar</button>
+  <button class="dan mt" id="fBorrar" style="width:100%">Borrar método</button>
+</div></div>
+
+<!-- Candidato -->
+<div class="modal" id="wModal"><div class="sheet">
+  <div class="shead"><h2>Candidato</h2><button class="sm fit" id="wClose">Cerrar</button></div>
+  <label>Símbolo</label><input id="w_sym" autocapitalize="characters">
+  <div class="row"><div><label>Pivote</label><input id="w_pivot" type="number" inputmode="decimal" step="any"></div><div><label>Stop inicial</label><input id="w_stop" type="number" inputmode="decimal" step="any"></div></div>
+  <label>Caduca</label><input id="w_caduca" type="date">
+  <label>Antes de entrar</label><div id="w_check"></div>
+  <button class="pri mt" id="wGuardar" style="width:100%">Guardar</button>
+  <button class="dan mt" id="wBorrar" style="width:100%">Quitar de la lista</button>
+</div></div>
+
 <div id="toast"></div>
 
 <script src="lw-charts.js"></script>
+<script src="metodos.js"></script>
+<script src="sistema.js"></script>
 <script>
-const APP_VER='3 · 7 dic 2026';
+const APP_VER='4 · 27 dic 2026';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
@@ -364,7 +414,8 @@ function resumen(){
   const disponible=S.cash-reservado-garantia;
   return{largo,corto,capital,disponible,reservado,dia,coste}}
 // Aplica una ejecución a la cartera y la caja. Devuelve el beneficio realizado (si cierra)
-function aplicar(sym,nombre,m,lado,q,precio,r,t,nota,origen){
+function aplicar(sym,nombre,m,lado,q,precio,r,t,nota,origen,met){
+  const mets={};
   const c=costes(sym,lado,q,precio,m,r),sg=lado==='compra'?1:-1;
   let p=S.pos[sym];if(!p)p=S.pos[sym]={sym,nombre,mon:m,lotes:[],desde:t};
   let resto=q*sg,pl=0,cerrado=0;
@@ -373,13 +424,14 @@ function aplicar(sym,nombre,m,lado,q,precio,r,t,nota,origen){
     const l=p.lotes[0],usa=Math.min(Math.abs(l.q),Math.abs(resto)),fr=usa/Math.abs(l.q),costeL=l.eur*fr;
     const parteCostes=c.total*usa/q,valorEUR=aEUR(usa*precio,m,r);
     // largo: ingreso neto - coste ; corto: ingreso inicial (eur negativo) - recompra
-    pl+=l.q>0?(valorEUR-parteCostes)-costeL:(-costeL)-(valorEUR+parteCostes);
+    const plL=l.q>0?(valorEUR-parteCostes)-costeL:(-costeL)-(valorEUR+parteCostes);pl+=plL;
+    const km=l.met||'-';mets[km]=+((mets[km]||0)+plL).toFixed(2);
     l.q-=Math.sign(l.q)*usa;l.eur-=costeL;cerrado+=usa;if(Math.abs(l.q)<1e-9)p.lotes.shift();resto-=Math.sign(resto)*usa}
   if(Math.abs(resto)>1e-9){const vEUR=aEUR(Math.abs(resto)*precio,m,r),parte=c.total*Math.abs(resto)/q;
-    p.lotes.push({q:resto,p:precio,eur:resto>0?vEUR+parte:-(vEUR-parte),t});p.lotes.sort((a,b)=>a.t-b.t)}
+    p.lotes.push({met:met||'',q:resto,p:precio,eur:resto>0?vEUR+parte:-(vEUR-parte),t});p.lotes.sort((a,b)=>a.t-b.t)}
   const bruto=c.v;S.cash+=lado==='compra'?-(bruto+c.total):(bruto-c.total);
   if(!p.lotes.length)delete S.pos[sym];else p.ult=precio;
-  S.movs.push({id:nid('m'),t,tipo:lado,sym,nombre,mon:m,q,p:precio,r:r??1,eur:+bruto.toFixed(2),com:c.com,fxc:c.fx,itf:c.itf,pl:cerrado?+pl.toFixed(2):null,nota:nota||'',origen:origen||''});
+  S.movs.push({id:nid('m'),t,tipo:lado,sym,nombre,mon:m,q,p:precio,r:r??1,eur:+bruto.toFixed(2),com:c.com,fxc:c.fx,itf:c.itf,pl:cerrado?+pl.toFixed(2):null,nota:nota||'',origen:origen||'',met:met||'',mets:cerrado?mets:null});
   // Los stop loss / take profit no pueden cerrar más de lo que tienes
   const ahora=cantidad(sym);
   S.ordenes.filter(o=>o.sym===sym&&o.cierra&&o.estado==='pendiente').forEach(o=>{const cubre=o.lado==='venta'?Math.max(ahora,0):Math.max(-ahora,0);
@@ -413,19 +465,24 @@ async function ejecutarOrden(o,precio,t){
   // Comprobaciones finales
   if(o.lado==='venta'&&!S.cfg.corto&&cantidad(o.sym)<o.q-1e-9){
     if(cantidad(o.sym)>0&&o.cierra){o.q=cantidad(o.sym)}else{o.estado='cancelada';o.motivoFin='No tenías acciones suficientes';o.tFin=Date.now();return true}}
+  if(o.stopMax&&!stopValido(precio,o.sl,{stopMax:o.stopMax})){o.estado='cancelada';o.motivoFin='El stop quedaba a más del 8 % (o por encima del precio)';o.tFin=Date.now();return true}
+  if(o.tope&&precio>o.tope*1.0006){o.estado='cancelada';o.motivoFin='Hueco de más del 5 % sobre el pivote';o.tFin=Date.now();return true}
   if(o.lado==='compra'){const c=costes(o.sym,'compra',o.q,precio,o.mon,r),need=c.v+c.total,res=resumen(),libre=res.disponible+(o.reserva||0);
     if(cantidad(o.sym)>=0&&need>libre+0.01){o.estado='cancelada';o.motivoFin='Saldo insuficiente al ejecutarse';o.tFin=Date.now();return true}}
-  aplicar(o.sym,o.nombre,o.mon,o.lado,o.q,precio,r,t,o.nota,o.tipo);
+  const plOp=aplicar(o.sym,o.nombre,o.mon,o.lado,o.q,precio,r,t,o.nota,o.tipo,o.met);
   o.estado='ejecutada';o.px=precio;o.tFin=t;
+  const cierraSis=o.lado==='venta'&&sis().pos[o.sym];
   // Órdenes hijas (stop loss / take profit) y OCO
   if(o.oco)S.ordenes.filter(x=>x.oco===o.oco&&x.id!==o.id&&x.estado==='pendiente').forEach(x=>{x.estado='cancelada';x.motivoFin='Se ejecutó la otra (OCO)';x.tFin=t});
-  if(o.sl||o.tp){const oco=nid('g'),lado=o.lado==='compra'?'venta':'compra',base={sym:o.sym,nombre:o.nombre,mon:o.mon,lado,q:o.q,validez:'gtc',t,estado:'pendiente',cierra:true,oco,padre:o.id};
+  if(o.sl||o.tp){const oco=nid('g'),lado=o.lado==='compra'?'venta':'compra',base={sym:o.sym,nombre:o.nombre,mon:o.mon,lado,q:o.q,validez:'gtc',met:o.met,t,estado:'pendiente',cierra:true,oco,padre:o.id};
     if(o.sl)S.ordenes.push(Object.assign({id:nid('o'),tipo:'stop',stop:o.sl,nota:'Stop loss de la orden del '+fDia(o.t)},base));
     if(o.tp)S.ordenes.push(Object.assign({id:nid('o'),tipo:'limitada',lim:o.tp,nota:'Take profit de la orden del '+fDia(o.t)},base))}
+  if(o.met==='sistema'&&o.lado==='compra'&&!o.cierra)sisEjecutada(o,precio,t);
+  if(cierraSis)sisCierre(o.sym,plOp,o.salidaSis?o.nota:o.tipo==='stop'?(o.nota==='Break-even'?'break-even':'stop inicial'):o.cierra?'objetivo':'manual',t);
   return true}
 // Revisa las pendientes con las velas desde que se enviaron (aunque la app estuviera cerrada)
 async function revisarOrdenes(){
-  const pend=S.ordenes.filter(o=>o.estado==='pendiente');if(!pend.length)return 0;let n=0;
+  const pend=S.ordenes.filter(o=>o.estado==='pendiente'&&!o.sis);if(!pend.length)return 0;let n=0;
   const porSym={};pend.forEach(o=>(porSym[o.sym]=porSym[o.sym]||[]).push(o));
   for(const [sym,os] of Object.entries(porSym)){
     const desde=Math.min(...os.map(o=>o.tRev||o.t)),edad=Date.now()-desde;
@@ -437,11 +494,13 @@ async function revisarOrdenes(){
       for(const b of bs){const bt=b.t*1000+(iv==='1d'?0:0);
         if(bt+60e3<t0){prev=b.c;continue}
         if(o.validez==='dia'&&bt>o.expira)break;
+        if(o.caduca&&bt>o.caduca)break;
         if(o.estado!=='pendiente')break;
         const px=cruza(o,b,prev);
         if(px!=null){if(await ejecutarOrden(o,+px.toFixed(4),Math.max(bt,o.t)))n++;hecho=true;break}prev=b.c}
       if(!hecho&&o.estado==='pendiente'){if(bs.length)o.tRev=Math.max(t0,bs[bs.length-1].t*1000+1);
-        if(o.validez==='dia'&&Date.now()>o.expira){o.estado='caducada';o.tFin=o.expira;o.motivoFin='Era solo para ese día'}}}
+        if(o.validez==='dia'&&Date.now()>o.expira){o.estado='caducada';o.tFin=o.expira;o.motivoFin='Era solo para ese día'}
+        if(o.estado==='pendiente'&&o.caduca&&Date.now()>o.caduca){o.estado='caducada';o.tFin=o.caduca;o.motivoFin='Caducó la fila de la lista'}}}
   }
   return n}
 
@@ -477,6 +536,7 @@ async function actualizar(manual){
   await Promise.all([1,2,3,4].map(async()=>{while(cola.length){const s=cola.shift();if(await cotizar(s))ok++}}));
   for(const m of new Set(Object.values(S.pos).map(p=>p.mon).concat(S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.mon))))await tasa(m);
   let ej=0,ev=0;try{ej=await revisarOrdenes()}catch(e){console.log(e)}try{ev=await revisarEventos()}catch(e){console.log(e)}
+  try{ej+=await gestionSistema();if(await buscarEntradas()){ej+=await revisarOrdenes();ej+=await gestionSistema()}}catch(e){console.log(e)}
   cobrarPrestamo();comprobarAlertas();foto();
   S.ult=Date.now();save();act=false;$('bAct').style.opacity=1;pintaEstado();renderAll();
   if(!ok&&syms.length>0&&!syms.every(s=>S.info[s]&&S.info[s].precio!=null))toast('No llegan cotizaciones. Prueba en un rato.',1);
@@ -632,7 +692,7 @@ const AYUDA={mercado:'Se ejecuta al precio del momento. Si el mercado está cerr
   trailing:'Sigue al precio a la distancia que marques. Para vender: sube con el precio y salta si cae esa distancia desde el máximo.'};
 function abrirOrden(sym,lado){const i=S.info[sym]||{};O={sym,lado,uni:'acc',val:'gtc'};
   $('oSym').textContent=sym;$('oNom').textContent=i.nombre||'';$('oPx').innerHTML=i.precio!=null?money(i.precio,i.mon):'';
-  ['oCant','oLim','oStop','oSL','oTP','oNota','pPrecio'].forEach(id=>$(id).value='');$('oTrail').value=8;$('pFecha').value='';$('oTipo').value='mercado';
+  ['oCant','oLim','oStop','oSL','oTP','oNota','pPrecio'].forEach(id=>$(id).value='');$('oTrail').value=8;$('oMet').innerHTML='<option value="">Sin método</option>'+metodos().map(m=>`<option value="${m.id}">${esc(m.nombre)}</option>`).join('');$('pFecha').value='';$('oTipo').value='mercado';
   const q=cantidad(sym);if(lado==='venta'&&q>0)$('oCant').value=q;
   setSeg('oLado',lado);setSeg('oUni','acc');setSeg('oVal','gtc');$('oModal').classList.add('on');ticket();
   Promise.all([i.precio==null||Date.now()-(i.act||0)>60e3?cotizar(sym):null]).then(()=>tasa((S.info[sym]||{}).mon)).then(()=>{const j=S.info[sym]||{};$('oPx').innerHTML=j.precio!=null?money(j.precio,j.mon):'';$('oNom').textContent=j.nombre||'';ticket()})}
@@ -685,7 +745,7 @@ $('oEnviar').onclick=async()=>{
   if(t.sl&&(O.lado==='compra'?t.sl>=t.pxRef:t.sl<=t.pxRef))return toast('El stop loss debe estar '+(O.lado==='compra'?'por debajo':'por encima')+' del precio de entrada',1);
   if(t.tp&&(O.lado==='compra'?t.tp<=t.pxRef:t.tp>=t.pxRef))return toast('El take profit debe estar '+(O.lado==='compra'?'por encima':'por debajo')+' del precio de entrada',1);
   const o={id:nid('o'),sym:O.sym,nombre:i.nombre||O.sym,mon:m,lado:O.lado,tipo,q,lim:t.lim||null,stop:t.stop||null,trail:tipo==='trailing'?t.trail:null,sl:t.sl||null,tp:t.tp||null,
-    validez:O.val,t:Date.now(),estado:'pendiente',nota:$('oNota').value.trim(),reserva:O.lado==='compra'?+(c.v+c.total).toFixed(2):0};
+    validez:O.val,t:Date.now(),estado:'pendiente',nota:$('oNota').value.trim(),met:$('oMet').value,reserva:O.lado==='compra'?+(c.v+c.total).toFixed(2):0};
   o.expira=finSesion(O.sym,o.t);
   if(tipo==='trailing'&&i.precio)o.ext=i.precio;
   // Ejecución inmediata si el mercado está abierto
@@ -706,7 +766,7 @@ $('pReg').onclick=async()=>{
   if(!t.i.mon)await cotizar(O.sym);const m=(S.info[O.sym]||{}).mon||'EUR';
   let r=1;if(divisaReal(m)!=='EUR'){const x=await chart('EUR'+divisaReal(m)+'=X','interval=1d&period1='+Math.floor(ts/1000-5*86400)+'&period2='+Math.floor(ts/1000+86400));const b=x?barras(x):[];r=b.length?b[b.length-1].c:await tasa(m);if(!r)return toast('No consigo el tipo de cambio de esa fecha',1)}
   if(O.lado==='compra'){const c=costes(O.sym,'compra',t.q,px,m,r);if(c.v+c.total>resumen().disponible+0.01&&!confirm('No tienes saldo suficiente. ¿Registrarla igualmente (la caja quedará en negativo)?'))return}
-  aplicar(O.sym,(S.info[O.sym]||{}).nombre||O.sym,m,O.lado,t.q,px,r,ts,$('oNota').value.trim()||'Operación pasada registrada a mano','manual');
+  aplicar(O.sym,(S.info[O.sym]||{}).nombre||O.sym,m,O.lado,t.q,px,r,ts,$('oNota').value.trim()||'Operación pasada registrada a mano','manual',$('oMet').value);
   const p=S.pos[O.sym];if(p&&ts<p.desde)p.desde=ts;
   foto();save();$('oModal').classList.remove('on');renderAll();if(gSym){pintaCab();dibujar()}toast('Operación registrada');actualizar(false)};
 
@@ -794,7 +854,7 @@ aj('cCap',t=>S.cfg.capital=num(t.value)||10000);aj('cMod',t=>S.cfg.com.modo=t.va
 aj('cFx',t=>S.cfg.fx=num(t.value));aj('cSlip',t=>S.cfg.slip=num(t.value));aj('cItf',t=>S.cfg.itf=t.checked);aj('cRet',t=>S.cfg.ret=num(t.value));aj('cFrac',t=>S.cfg.frac=t.checked);
 aj('cCorto',t=>{if(!t.checked&&Object.keys(S.pos).some(s=>cantidad(s)<0)){t.checked=true;return toast('Cierra antes tus posiciones en corto',1)}S.cfg.corto=t.checked});aj('cGar',t=>S.cfg.gar=num(t.value));aj('cPrest',t=>S.cfg.prest=num(t.value));
 $('reset').onclick=()=>{if(!confirm('¿Reiniciar la cuenta? Se borran posiciones, órdenes e historial y empiezas con '+eur(S.cfg.capital)+'. Se mantienen tus ajustes, seguimiento y alertas.'))return;
-  const keep={cfg:S.cfg,watch:S.watch,alertas:S.alertas,info:S.info};S=Object.assign(nuevo(),keep);S.cash=S.depositos=S.cfg.capital;foto();save();renderAll();toast('Cuenta reiniciada')};
+  const keep={sis:{lista:sis().lista,universo:sis().universo},metodos:S.metodos,cfg:S.cfg,watch:S.watch,alertas:S.alertas,info:S.info};S=Object.assign(nuevo(),keep);S.cash=S.depositos=S.cfg.capital;foto();save();renderAll();toast('Cuenta reiniciada')};
 $('ingreso').onclick=()=>{$('mImp').value='';$('mModal').classList.add('on')};$('mClose').onclick=()=>$('mModal').classList.remove('on');
 $('mOk').onclick=()=>{const v=num($('mImp').value);if(!v)return;if(v<0&&-v>resumen().disponible)return toast('No tienes tanto disponible',1);S.cash+=v;S.depositos+=v;S.movs.push({id:nid('m'),t:Date.now(),tipo:v>0?'ingreso':'retirada',eur:v,nota:v>0?'Ingreso de dinero':'Retirada de dinero'});foto();save();$('mModal').classList.remove('on');renderAll();toast('Hecho')};
 $('bkExport').onclick=()=>descargar(new Blob([JSON.stringify({app:'bolsa',version:1,datos:S},null,1)],{type:'application/json'}),'bolsa-'+hoyISO()+'.json');
@@ -808,14 +868,21 @@ $('diag').onclick=async()=>{const res=$('diagRes'),lin=[];const pinta=f=>res.inn
 $('forzarAct').onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)if(r.scope.includes('/Bolsa'))await r.unregister();const ks=await caches.keys();for(const k of ks)if(k.startsWith('bolsa-v'))await caches.delete(k)}catch(e){}location.reload()};
 
 /* ================= Navegación ================= */
-const TIT={vCar:'Cartera',vMer:'Mercado',vOrd:'Órdenes',vRes:'Resultados',vAju:'Ajustes'};
+const TIT={vCar:'Cartera',vMer:'Mercado',vOrd:'Órdenes',vRes:'Resultados',vMet:'Sistema',vAju:'Ajustes'};
 function show(v){if(v==='vMer'&&!act)setTimeout(()=>actualizar(false),50);document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('tit').textContent=TIT[v];renderAll();scrollTo(0,0)}
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
-function renderAll(){renderCar();renderOrd();if($('vMer').classList.contains('on'))renderMer();if($('vRes').classList.contains('on'))renderRes();if($('vAju').classList.contains('on'))renderAju()}
+function renderAll(){renderCar();renderOrd();if($('vMer').classList.contains('on'))renderMer();if($('vRes').classList.contains('on'))renderRes();if($('vAju').classList.contains('on'))renderAju();if($('vMet').classList.contains('on')){renderMet();renderSis()}}
 $('bAct').onclick=()=>actualizar(true);
 
+
+</script>
+<script src="vista-metodos.js"></script>
+<script src="vista-sistema.js"></script>
+<script>
 /* ================= Arranque ================= */
-load();if(!S.hist.length)foto();renderAll();pintaEstado();
+load();
+{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('App actualizada: nueva pestaña Sistema'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
+if(!S.hist.length)foto();renderAll();pintaEstado();
 actualizar(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(S.ult||0)>2*6e4)actualizar(false)});
 setInterval(()=>{pintaEstado();if(!document.hidden&&Object.keys(S.pos).some(abierto)&&Date.now()-(S.ult||0)>3*6e4)actualizar(false)},6e4);
