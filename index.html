@@ -269,6 +269,8 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <div class="modal" id="gModal"><div class="sheet full" id="gSheet">
   <div class="shead"><button class="sm" id="gClose">‹ Volver</button><h2 id="gTit"></h2><button class="ico" id="gStar" aria-label="Seguir">☆</button><button class="ico" id="gAlert" aria-label="Alerta">🔔</button></div>
   <div id="gHead"></div>
+  <div class="chips mt" id="gVisor"></div>
+  <div id="gTV" style="display:none;height:62vh;min-height:380px"></div>
   <div class="chips mt" id="gRangos"></div>
   <div id="gMain"></div>
   <div id="gSub"></div>
@@ -361,7 +363,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <script src="metodos.js"></script>
 <script src="sistema.js"></script>
 <script>
-const APP_VER='7 · 27 dic 2026';
+const APP_VER='8 · 27 dic 2026';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
@@ -653,7 +655,23 @@ const INDS=[['vol','Volumen'],['sma20','Media 20','#f0b429'],['sma50','Media 50'
 function abrirGrafico(sym){gSym=sym;$('gModal').classList.add('on');document.body.style.overflow='hidden';$('gTit').textContent=sym;pintaCab();
   $('gRangos').innerHTML=Object.keys(RANGOS).map(k=>`<button class="chip${k===gRango?' on':''}" data-r="${k}">${k}</button>`).join('')+`<button class="chip" id="gTipoB" style="margin-left:auto">${gTipo==='velas'?'🕯 Velas':'📈 Línea'}</button>`;
   $('gInd').innerHTML=INDS.map(([k,n])=>`<button class="chip${IND_ON[k]?' on':''}" data-k="${k}">${n}</button>`).join('');
-  cargarGrafico();if(!S.info[sym]||Date.now()-(S.info[sym].act||0)>60e3)cotizar(sym).then(()=>{pintaCab();save()})}
+  pintaVisor();if(!S.info[sym]||Date.now()-(S.info[sym].act||0)>60e3)cotizar(sym).then(()=>{pintaCab();save()})}
+/* Visor externo gratuito de TradingView (solo acciones de EE. UU.); el propio dibuja tus operaciones */
+let visor='tv';try{visor=localStorage.getItem('bolsa_visor')||'tv'}catch(e){}
+function pintaVisor(){const sym=gSym,usa=esUSA(sym),tv=usa&&visor==='tv'&&navigator.onLine;
+  $('gVisor').innerHTML=usa?`<button class="chip${tv?' on':''}" data-v="tv">TradingView</button><button class="chip${tv?'':' on'}" data-v="propio">Mi gráfico (con operaciones)</button>`:'';
+  $('gTV').style.display=tv?'block':'none';$('gTV').innerHTML='';
+  for(const id of ['gRangos','gMain','gSub','gLey','gInd'])$(id).style.display=tv?'none':'';
+  if(!tv)return cargarGrafico();
+  const caja=document.createElement('div');caja.className='tradingview-widget-container';caja.style.height='100%';
+  caja.innerHTML='<div class="tradingview-widget-container__widget" style="height:calc(100% - 22px)"></div><div class="small mut" style="height:22px"><a href="https://www.tradingview.com/" target="_blank" rel="noopener nofollow">Gráfico de TradingView</a> · con retraso</div>';
+  const s=document.createElement('script');s.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';s.async=true;
+  s.textContent=JSON.stringify({autosize:true,symbol:sym.replace('-','.'),interval:'D',timezone:'Europe/Madrid',theme:'dark',style:'1',locale:'es',allow_symbol_change:false,calendar:false,hide_side_toolbar:true,
+    studies:[{id:'MASimple@tv-basicstudies',inputs:{length:50}},{id:'MASimple@tv-basicstudies',inputs:{length:200}}]});
+  s.onerror=()=>{if(sym===gSym){visor='propio';pintaVisor()}};
+  caja.appendChild(s);$('gTV').appendChild(caja);
+  chart(sym,'interval=1d&range=1y').then(x=>{if(x&&sym===gSym)pintaStats(barras(x))})}
+$('gVisor').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;visor=b.dataset.v;try{localStorage.setItem('bolsa_visor',visor)}catch(x){}pintaVisor()};
 function pintaCab(){const i=S.info[gSym]||{},d=i.prev?(i.precio-i.prev):0,dp=i.prev?d*100/i.prev:0;
   $('gStar').textContent=S.watch.includes(gSym)?'★':'☆';
   $('gHead').innerHTML=`<div class="mut small">${esc(i.nombre||gSym)}${i.exch?' · '+esc(i.exch):''}</div>
@@ -723,7 +741,7 @@ function pintaStats(bs){if(!bs.length)return;const cs=bs.map(b=>b.c),last=cs[cs.
     kv('vs media 20',dist(s20))+kv('vs media 50',dist(s50))+kv('vs media 200',dist(s200))+kv('RSI 14',r!=null?r.toFixed(0):'—')+
     kv('Momentum Clenow 90d',cl?`<span class="${cls(cl.score)}">${cl.score.toFixed(1).replace('.',',')}</span>`:'—')+kv('· pendiente anual / R²',cl?pct(cl.anual,0)+' / '+cl.r2.toFixed(2).replace('.',','):'—')+
     kv('Volatilidad (60d)',isFinite(sd)?sd.toFixed(1).replace('.',',')+' %':'—')+kv('Volumen medio 20d',vol20?Math.round(vol20).toLocaleString('es-ES'):'—')}
-function cerrarGrafico(){$('gModal').classList.remove('on');document.body.style.overflow='';if(mainC){mainC.remove();mainC=null}if(subC){subC.remove();subC=null}gSym=null;renderAll()}
+function cerrarGrafico(){$('gTV').innerHTML='';$('gModal').classList.remove('on');document.body.style.overflow='';if(mainC){mainC.remove();mainC=null}if(subC){subC.remove();subC=null}gSym=null;renderAll()}
 $('gClose').onclick=cerrarGrafico;
 $('gStar').onclick=()=>{const i=S.watch.indexOf(gSym);if(i>=0){S.watch.splice(i,1);toast('Quitado de seguimiento')}else{S.watch.push(gSym);toast('Añadido a seguimiento')}save();pintaCab()};
 $('gAlert').onclick=()=>{const i=S.info[gSym]||{};const v=prompt('Avisarme cuando '+gSym+' llegue a este precio ('+(i.mon||'')+'). Ahora: '+(i.precio!=null?money(i.precio,i.mon):'—'),i.precio?(+i.precio).toFixed(2).replace('.',','):'');
@@ -935,7 +953,7 @@ $('bAct').onclick=()=>actualizar(true);
 <script>
 /* ================= Arranque ================= */
 load();
-{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('App actualizada: pestaña Cortos CFD'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
+{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('App actualizada: visor de TradingView'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
 if(!S.hist.length)foto();renderAll();pintaEstado();
 actualizar(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(S.ult||0)>2*6e4)actualizar(false)});
