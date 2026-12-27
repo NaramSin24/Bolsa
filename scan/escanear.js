@@ -2,9 +2,10 @@
 const fs=require('fs');
 const S=require('../sistema.js');
 const MINCAP=+process.env.MINCAP||1e9,MINDV=5,SALIDA=process.env.SALIDA||'scan.json';
-const UA={'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36','Accept':'application/json'};
+// Yahoo responde 429 a un User-Agent de navegador completo desde GitHub: usar el corto
+const UA={'User-Agent':'Mozilla/5.0','Accept':'application/json'};
 const espera=ms=>new Promise(r=>setTimeout(r,ms));
-async function json(u,intentos=4){
+async function json(u,intentos=3){
   for(let i=0;i<intentos;i++){
     try{const r=await fetch(u,{headers:UA,signal:AbortSignal.timeout(20000)});
       if(r.ok)return await r.json();if(r.status===404)return null}catch(e){}
@@ -62,6 +63,7 @@ const red=(v,d=1)=>v==null||!isFinite(v)?null:+v.toFixed(d);
 async function main(){
   const uni=await universo();console.log('Universo:',uni.length);
   const filas=[];let fallos=0,fecha=0;
+  if(!await diarias('AAPL'))throw new Error('Yahoo no responde: no se publica');
   await enParalelo(uni,5,async(u,k)=>{const bs=await diarias(u.s);if(!bs){fallos++;return}
     const m=metricas(bs);if(m&&m.dv>=MINDV){filas.push(Object.assign({s:u.s,n:u.n},m));fecha=Math.max(fecha,bs[bs.length-1].t)}
     if(k%250===0)console.log(k,'revisados,',fallos,'sin datos')});

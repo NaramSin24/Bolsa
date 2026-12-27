@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node scan/sonda.js && node scan/escanear.js
+      - run: node scan/escanear.js
         env:
           SALIDA: ${{ runner.temp }}/scan.json
       - name: Publicar en la rama "datos" (sin historial)
