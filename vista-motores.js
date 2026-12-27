@@ -19,12 +19,12 @@ async function renderMot(){
 function pintaMotCta(j){
   const viejo=Date.now()-Date.parse(j.fecha)>5*864e5?'<div class="aviso">Los datos tienen varios días: revisa en GitHub la tarea «Buscador».</div>':'',cu=j.curva,u=cu[cu.length-1];
   if(motC){motC.remove();motC=null}$('zGraf').style.display='none';$('zLey').innerHTML='';
-  if(!u){$('zCta').innerHTML=`<h2>Cartera ficticia</h2><p style="margin:8px 0 0">Empieza con <b>10.000 $</b> al cierre del <b>${fMot(j.prox.para)}</b>, con la lista que salga el ${fMot(j.prox.f)}.</p><p class="mut small" style="margin:8px 0 0">Se compara con el S&P 500 desde ese mismo día.</p>`+viejo;return}
+  if(!u){$('zCta').innerHTML=`<h2>Cartera ficticia</h2><p style="margin:8px 0 0">Empieza con <b>10.000 $</b> al cierre del <b>${fMot(j.prox.para)}</b>, con la lista que salga el ${fMot(j.prox.f)}.</p><p class="mut small" style="margin:8px 0 0">Se compara con el S&P 500 desde ese mismo día. En Resultados compite, en euros, con los demás sistemas.</p>`+viejo;return}
   const k=motCfg().freno?2:1,cap=cu[0][3],dif=(v,b)=>(v/b-1)*100,m=dif(u[k],cap),b=dif(u[3],cap),caida=i=>{let p=cap,d=0;for(const x of cu){p=Math.max(p,x[i]);d=Math.min(d,x[i]/p-1)}return d*100};
   const kv=(a,c)=>`<div class="kv"><span>${a}</span><b>${c}</b></div>`,sp=v=>`<span class="${cls(v)}">${pct(v,1)}</span>`;
   $('zCta').innerHTML=`<div class="between"><h2>Cartera ficticia</h2><span class="mut small">cierre del ${fNum(j.fecha)}</span></div>
     <div style="font-size:30px;font-weight:800;margin:4px 0 6px" class="num">${dol(u[k])}</div>`+
-    kv('Desde el '+fNum(cu[0][0]),sp(m))+kv('S&P 500, con dividendos',sp(b))+kv('Diferencia',`<span class="${cls(m-b)}">${pct(m-b,1).replace(' %',' puntos')}</span>`)+kv('Peor caída (S&P 500)',`${n1(caida(k))} % (${n1(caida(3))} %)`)+viejo;
+    kv('Desde el '+fNum(cu[0][0]),sp(m))+kv('S&P 500, con dividendos',sp(b))+kv('Diferencia',`<span class="${cls(m-b)}">${pct(m-b,1).replace(' %',' puntos')}</span>`)+kv('Peor caída (S&P 500)',`${n1(caida(k))} % (${n1(caida(3))} %)`)+'<p class="mut small" style="margin:8px 0 0">En dólares y desde su primera compra. En Resultados compite, en euros, con los demás sistemas.</p>'+viejo;
   if(cu.length<2){$('zLey').textContent='El gráfico aparecerá cuando haya dos días.';return}
   $('zGraf').style.display='block';$('zGraf').innerHTML='';
   motC=LightweightCharts.createChart($('zGraf'),{height:220,layout:{background:{type:'solid',color:'transparent'},textColor:'#8aa0b3',fontSize:11},grid:{vertLines:{color:'#1c2f40'},horzLines:{color:'#1c2f40'}},rightPriceScale:{borderColor:'#24394c'},timeScale:{borderColor:'#24394c'},handleScroll:{vertTouchDrag:false},localization:{locale:'es-ES',priceFormatter:p=>Math.round(p).toLocaleString('es-ES',{useGrouping:'always'})}});

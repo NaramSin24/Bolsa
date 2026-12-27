@@ -14,7 +14,7 @@ function sisEjecutada(o,precio,t){ // llamada tras ejecutar una compra del siste
   const hija=S.ordenes.find(x=>x.padre===o.id&&x.tipo==='stop'),r=tasaYa(o.mon)||1;
   if(hija)hija.sis=true; // sus salidas las decide gestionSistema, sesión a sesión
   sis().pos[o.sym]={t,stop:o.sl,oco:hija&&hija.oco,riesgoEur:+(o.q*(precio-o.sl)/(r*factorSub(o.mon))).toFixed(2),base:precio,lider:false,arriba:false,rev:0,pl:0,nombre:o.nombre}}
-function sisCierre(sym,pl,motivo,t){const s=sis(),p=s.pos[sym];if(!p)return;p.pl+=pl;if(cantidad(sym)>1e-9)return;
+function sisCierre(sym,pl,motivo,t){const s=sis(),p=s.pos[sym];if(!p)return;p.pl+=pl;if(cantidad(sym,'sistema')>1e-9)return;
   s.lista.filter(f=>f.sym===sym).forEach(f=>f.usada=true);
   s.cerradas.push({sym,ent:p.t,sal:t,eur:+p.pl.toFixed(2),r:p.riesgoEur>0?p.pl/p.riesgoEur:0,motivo});delete s.pos[sym]}
 async function gestionSistema(){
@@ -22,7 +22,7 @@ async function gestionSistema(){
   if(s.lista.length||Object.keys(s.pos).length){const reg=await mirarRegimen();
     if(reg&&!reg.alcista)S.ordenes.filter(o=>o.estado==='pendiente'&&o.met==='sistema'&&!o.cierra).forEach(o=>{o.estado='cancelada';o.motivoFin='Mercado defensivo (SPY bajo MM200)';o.tFin=Date.now();n++})}
   for(const [sym,p] of Object.entries(s.pos)){
-    const pos=S.pos[sym];if(!pos||cantidad(sym)<=0){delete s.pos[sym];continue}
+    const pos=posDe(sym,'sistema');if(!pos||cantidad(sym,'sistema')<=0){delete s.pos[sym];continue}
     const d=await diarias(sym,p.t/1000-120*86400);if(!d)continue;
     const bs=d.hoy?d.bs.concat(d.hoy):d.bs,cerradas=d.bs.length;if(!bs.length)continue;
     const ei=bs.findIndex(b=>dia(b)>=dia({t:p.t/1000,gmt:bs[0].gmt}));if(ei<0)continue;
@@ -38,7 +38,7 @@ async function gestionSistema(){
     Object.assign(p,{stop:est.stop,lider:est.lider,arriba:est.arriba,salir:est.salir});
     const sl=S.ordenes.find(o=>o.sym===sym&&o.oco===p.oco&&o.tipo==='stop'&&o.estado==='pendiente');
     if(sl&&p.stop>sl.stop){sl.stop=p.stop;sl.nota='Break-even'}
-    if(venta){const t=Math.max(cuando*1000,p.t),o={id:nid('o'),sym,nombre:pos.nombre,mon:pos.mon,lado:'venta',tipo:/stop|break/.test(venta.motivo)?'stop':'mercado',q:cantidad(sym),validez:'gtc',estado:'pendiente',cierra:true,oco:p.oco,met:'sistema',salidaSis:true,nota:venta.motivo,t,tRev:t};
+    if(venta){const t=Math.max(cuando*1000,p.t),o={id:nid('o'),cta:'sistema',sym,nombre:pos.nombre,mon:pos.mon,lado:'venta',tipo:/stop|break/.test(venta.motivo)?'stop':'mercado',q:cantidad(sym,'sistema'),validez:'gtc',estado:'pendiente',cierra:true,oco:p.oco,met:'sistema',salidaSis:true,nota:venta.motivo,t,tRev:t};
       S.ordenes.push(o);if(await ejecutarOrden(o,+(venta.px*(1-num(S.cfg.slip)/100)).toFixed(4),t))n++}
   }
   return n}
@@ -69,20 +69,20 @@ async function buscarEntradas(){
   const spy=await diarias('SPY',Date.now()/1000-420*86400);if(!spy)return 0;let n=0;
   const alcistaEn=d=>{let i=-1;while(i+1<spy.bs.length&&dia(spy.bs[i+1])<=d)i++;const m=i>=0?mediaC(spy.bs,i,200):null;return m!=null&&spy.bs[i].c>m};
   for(const f of activas){
-    if(cantidad(f.sym)||S.ordenes.some(o=>o.estado==='pendiente'&&o.sym===f.sym&&!o.cierra))continue;
+    if(cantidad(f.sym,'sistema')||S.ordenes.some(o=>de(o,'sistema')&&o.estado==='pendiente'&&o.sym===f.sym&&!o.cierra))continue;
     const d=await diarias(f.sym,f.desde/1000-220*86400);if(!d)continue;const bs=d.bs;
     for(let i=1;i<bs.length;i++){const hoy=dia(bs[i]);
       if(hoy<dia({t:f.desde/1000,gmt:bs[i].gmt})||new Date(hoy*864e5).toISOString().slice(0,10)>f.caduca)continue;
       if(!rupturaConfirmada(bs,i,f.pivot,SIS0))continue;
       const m=momento(bs,i-1);let motivo=!alcistaEn(hoy)?'mercado defensivo':!m||!m.apto?'momentum no válido':ocupados()>=SIS0.maxPos?'sin huecos libres':null;
       if(!motivo){const mon=(d.r.meta&&d.r.meta.currency)||'USD',r=await tasa(mon);if(r==null)break;
-        const px=bs[i].c,res=resumen(),eurU=x=>x/(r*factorSub(mon)),du=eurU(px-f.stop);
+        const px=bs[i].c,res=resumen('sistema'),eurU=x=>x/(r*factorSub(mon)),du=eurU(px-f.stop);
         if(!(du>0))motivo='cierre bajo el stop';else{
           const objetivo=Math.floor(res.capital*SIS0.riesgo/100/du),lim=Math.min(objetivo,Math.floor(res.capital*SIS0.maxPeso/100/eurU(px)));let q=lim;
           while(q>0&&costes(f.sym,'compra',q,px,mon,r).v+costes(f.sym,'compra',q,px,mon,r).total>res.disponible)q--;
           if(q<1||q<lim*0.5)motivo='sin efectivo suficiente';else{
             const c=costes(f.sym,'compra',q,px,mon,r),t=bs[i].t*1000+12*36e5;
-            S.ordenes.push({id:nid('o'),sym:f.sym,nombre:(d.r.meta&&(d.r.meta.shortName||d.r.meta.longName))||f.sym,mon,lado:'compra',tipo:'mercado',q,sl:f.stop,tp:null,tope:f.pivot*(1+SIS0.persecucion/100),stopMax:SIS0.stopMax,validez:'gtc',met:'sistema',t,tRev:t,estado:'pendiente',nota:'Sistema: cierre sobre '+money(f.pivot,mon)+' con volumen',reserva:+(c.v+c.total).toFixed(2)});n++}}}
+            S.ordenes.push({id:nid('o'),cta:'sistema',sym:f.sym,nombre:(d.r.meta&&(d.r.meta.shortName||d.r.meta.longName))||f.sym,mon,lado:'compra',tipo:'mercado',q,sl:f.stop,tp:null,tope:f.pivot*(1+SIS0.persecucion/100),stopMax:SIS0.stopMax,validez:'gtc',met:'sistema',t,tRev:t,estado:'pendiente',nota:'Sistema: cierre sobre '+money(f.pivot,mon)+' con volumen',reserva:+(c.v+c.total).toFixed(2)});n++}}}
       f.desde=null;f.usada=true;f.motivo=motivo;if(motivo)toast(f.sym+' rompió, pero no se compra: '+motivo,1);break}
   }
   return n}
@@ -118,7 +118,8 @@ const pruebaSis=()=>conBloqueo('sBtn','sRes',async aviso=>{
     (r.ops.length<30?`<div class="aviso">Solo ${r.ops.length} operaciones: muy pocas para juzgar el sistema (mínimo 30).</div>`:'')+(sin.length?`<div class="aviso">Sin datos: ${esc(sin.join(', '))}</div>`:'')+
     '<p class="mut small">Es el esqueleto mecánico: mercado, momentum, cierre sobre el máximo de 35 días con volumen, entrada al día siguiente, stop máximo del 8 % y salidas. No puede probar CAN SLIM, Zacks ni la forma de la base. Además elegir hoy los valores infla el resultado (sesgo de supervivencia). Sin dividendos, divisa al cambio de hoy.</p>'});
 async function renderSis(){
-  const s=sis();
+  const s=sis(),k=resumen('sistema'),kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`,np=Object.keys(cta('sistema').pos).length,gt=(k.capital/cta('sistema').depositos-1)*100;
+  $('gCta').innerHTML=`<h2>Cuenta de Sistema</h2><div class="mt">${kv('Valor',eur(k.capital))+kv('Resultado',`<span class="${cls(gt)}">${pct(gt)}</span>`)+kv('Efectivo disponible',eur(k.disponible))}</div>${np?filasPos('sistema'):'<p class="mut small" style="margin:8px 0 0">Sin posiciones todavía.</p>'}`;
   $('wLista').innerHTML=s.lista.length?s.lista.map(f=>{const ok=CHECK.filter(([k])=>f.check[k]).length;return`<div class="it" data-w="${f.id}"><div class="tx"><b>${esc(f.sym)}${s.pos[f.sym]?'<span class="tag c">EN CARTERA</span>':''}</b><span>pivote ${n2(f.pivot)} · stop ${n2(f.stop)} · ${f.usada&&f.motivo?'descartada: '+f.motivo:f.usada?'ya usada':f.caduca<hoyISO()?'caducada':'hasta '+f.caduca.slice(8)+'/'+f.caduca.slice(5,7)} · ${ok}/${CHECK.length} ✓</span></div><button class="sm fit ${f.desde?'':'pri'}" data-op="${f.id}">${f.desde?'Parar':'Vigilar'}</button></div>`}).join(''):'<div class="vacio">Añade los candidatos de la semana (máximo 6).</div>';
   if(!$('rSyms').value)$('rSyms').value=s.universo||S.watch.filter(x=>!/^\^|=/.test(x)).join(', ');
   if(!$('bqFil').children.length)pintaFiltros();
@@ -131,3 +132,4 @@ $('wBorrar').onclick=()=>{sis().lista=sis().lista.filter(x=>x.id!==fila);save();
 $('wLista').onclick=e=>{const op=e.target.dataset.op;if(op)return vigilar(op);const it=e.target.closest('.it');if(it)editarFila(sis().lista.find(x=>x.id===it.dataset.w))};
 $('rRes').onclick=e=>{const d=e.target.dataset;if(d.add)editarFila({sym:d.add,pivot:d.piv,stop:d.st})};
 $('rBtn').onclick=ranking;$('sBtn').onclick=pruebaSis;
+$('gCta').onclick=e=>{const it=e.target.closest('.it');if(it)abrirGrafico(it.dataset.sym)};

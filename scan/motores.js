@@ -152,10 +152,14 @@ async function main(dir){
       if(N.T.length<l.length*0.85)throw new Error('Solo hay datos de '+N.T.length+' empresas: no se hace la revisión');
       E.pend=Object.assign({f:s,bajo},pl);E.revs.push({f:s,creada:hoy,para:sigue(s),bajo,normal:nombres(pl.normal,C.normal),freno:nombres(pl.freno,C.freno)})}}
   function nombres(p,c){return{vende:p.vende.map(s=>{const q=c.pos.find(x=>x.s===s);return[s,q.n,q.m,+((q.v/q.c-1)*100).toFixed(1)]}),compra:p.compra.map(({s,m})=>[s,inf.get(s).n,m])}}
+  // S&P 500 con dividendos y dólares por euro, para comparar todos los sistemas en euros. Empieza unos días antes
+  const eu=await barras('EURUSD=X',cierres),W=E.mercado||(E.mercado=[]);let fx=W.length?W[W.length-1][2]:null;
+  if(eu)for(let j=0;j<=J;j++){if(eu.has(ses[j]))fx=eu.get(ses[j]);if(!fx||j<J-5&&!W.length||W.length&&ses[j]<=W[W.length-1][0])continue;
+    const u=W[W.length-1];W.push([ses[j],u?+(u[1]*vSpy[j]/vSpy[ses.indexOf(u[0])]).toFixed(4):100,+fx.toFixed(5)])}
   // Lista de hoy: lo que se compraría empezando de cero
   const N=notas(empresas(hoy),px,J),D=decidir({pos:[]},N,inf),red=(v,d)=>v==null?null:+v.toFixed(d);
   E.lista=Object.fromEntries(MOTORES.map(m=>[m,D.compra.filter(x=>x.m===m).map(({s})=>{const q=N[m].find(x=>x.s===s);return[s,inf.get(s).n,red(q.x*100,1)]})]));
-  E.revs=E.revs.slice(-24);for(const c of Object.values(E.carteras||{})){c.ops=c.ops.slice(-400);c.efe=+c.efe.toFixed(4);c.pos.forEach(p=>{p.v=+p.v.toFixed(4);p.c=+p.c.toFixed(4)})}
+  E.revs=E.revs.slice(-24);for(const c of Object.values(E.carteras||{})){c.ops=c.ops.slice(-600);c.efe=+c.efe.toFixed(4);c.pos.forEach(p=>{p.v=+p.v.toFixed(4);p.c=+p.c.toFixed(4)})}
   const med=sma(J),fin=E.pend?E.pend.f:[ultimaDelMes(sigue(hoy)),REG.inicio].sort()[1]; // próxima revisión, o la que espera a ejecutarse
   Object.assign(E,{fecha:hoy,total:l.length,datos:N.T.length,sp:{dist:+((vSpy[J]/med-1)*100).toFixed(1),bajo:vSpy[J]<=med},prox:{f:fin,para:sigue(fin)}});
   fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'motores.json'),JSON.stringify(E));fs.writeFileSync(path.join(dir,'cuentas.json'),JSON.stringify(gd));

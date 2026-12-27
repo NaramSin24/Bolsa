@@ -1,7 +1,7 @@
 /* Pantalla de métodos (usa las funciones de index.html) */
 let mEd=null,probando=false;
 const metodos=()=>S.metodos||(S.metodos=[Object.assign({},METODO0)]);
-const nomMet=id=>id==='sistema'?'Mi sistema':(metodos().find(m=>m.id===id)||{}).nombre||(id?'Método borrado':'Sin método');
+const nomMet=id=>id==='sistema'?'Sistema':id==='metodo'&&NCTA.metodo?NCTA.metodo:(metodos().find(m=>m.id===id)||{}).nombre||(id?'Método borrado':'Sin método');
 const n1=n=>n.toFixed(1).replace('.',','),n2=n=>n.toFixed(2).replace('.',',');
 function textoMet(m){return({ruptura:'Ruptura '+m.n+'d',media:'Recupera media '+m.n,rsi:'Rebote RSI'})[m.entrada]+' · stop '+(m.stopTipo==='pct'?m.stopV+' %':m.stopV+' % bajo soporte '+m.stopN+'d')+
   (m.objetivo?' · objetivo '+m.objetivo+'R':'')+(m.salidaMedia?' · sale bajo media '+m.salidaMedia:'')+' · riesgo '+m.riesgo+' %'}
