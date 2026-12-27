@@ -186,6 +186,30 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
     <div class="card"><h2>Tus operaciones por método</h2><div id="mReal" class="mt"></div></div>
   </section>
 
+  <!-- CORTOS CFD -->
+  <section id="vCor" class="view">
+    <div class="card" id="kMer"></div>
+    <div class="aviso" style="margin-bottom:12px">Cuenta de práctica aparte. Los CFD reales son apalancados y la mayoría de minoristas pierde dinero con ellos.</div>
+    <div class="card"><div class="between"><h2>Cuenta CFD</h2><button class="sm fit" id="kReset">Reiniciar</button></div><div id="kCta" class="mt"></div></div>
+    <div class="card"><h2>Posiciones en corto</h2><div id="kPos"></div></div>
+    <div class="card"><h2>En vigilancia</h2><div id="kLista"></div>
+      <div class="row mt"><input id="kSym" placeholder="Símbolo (ej. TSLA)" autocapitalize="characters"><button class="fit" id="kAdd">Vigilar</button></div></div>
+    <div class="card"><h2>Candidatos</h2><button class="pri mt" id="kBtn" style="width:100%">Buscar candidatos</button><div id="kCan"></div></div>
+    <div class="card"><h2>Probar el método</h2><label for="kSyms">Valores (hasta 30)</label><textarea id="kSyms" autocapitalize="characters" placeholder="TSLA, NKE, INTC"></textarea>
+      <label for="kAnos">Periodo</label><select id="kAnos"><option value="2">2 años</option><option value="5" selected>5 años</option><option value="10">10 años</option></select>
+      <button class="pri mt" id="kProbar" style="width:100%">Probar</button><div id="kRes"></div></div>
+    <div class="card"><h2>Diario de cortos</h2><div id="kDia" class="mt"></div></div>
+    <div class="card"><details><summary><b>Las reglas</b></summary><ol class="small" style="padding-left:18px;line-height:1.6">
+      <li><b>Mercado:</b> solo con el SPY bajo su media de 200.</li>
+      <li><b>Valor:</b> subió al menos un 50 %, hizo su máximo hace 2 meses o más, está bajo una media de 150 que cae y tiene la media de 50 bajo la de 200. Más de 1 millón de acciones al día y precio de 10 $ o más.</li>
+      <li><b>Señal:</b> cierra perdiendo la media de 50 o el mínimo de 35 días, con volumen un 40 % sobre la media.</li>
+      <li><b>Entrada:</b> apertura siguiente, salvo hueco de más del 5 %.</li>
+      <li><b>Stop:</b> máximo de los últimos 10 días, a un 8 % como mucho.</li>
+      <li><b>Tamaño:</b> arriesga 0,75 %; máximo 4 cortos y 15 % de la cuenta en cada uno.</li>
+      <li><b>Salida:</b> +20 % de ganancia; stop a la entrada tras +10 %; cierre semanal sobre la media de 50; o mercado otra vez alcista.</li>
+      <li><b>Costes:</b> comisiones, 3 % anual por mantener el CFD y 20 % de garantía. No descuenta dividendos.</li></ol></details></div>
+  </section>
+
   <!-- AJUSTES -->
   <section id="vAju" class="view">
     <div class="card">
@@ -237,6 +261,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
   <button data-v="vOrd"><span class="i">📋</span>Órdenes<span class="badge" id="nPend" style="display:none"></span></button>
   <button data-v="vRes"><span class="i">📊</span>Resultados</button>
   <button data-v="vMet"><span class="i">🧭</span>Sistema</button>
+  <button data-v="vCor"><span class="i">🔻</span>Cortos</button>
   <button data-v="vAju"><span class="i">⚙️</span>Ajustes</button>
 </nav>
 
@@ -336,7 +361,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <script src="metodos.js"></script>
 <script src="sistema.js"></script>
 <script>
-const APP_VER='6 · 27 dic 2026';
+const APP_VER='7 · 27 dic 2026';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
@@ -558,6 +583,7 @@ async function actualizar(manual){
   for(const m of new Set(Object.values(S.pos).map(p=>p.mon).concat(S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.mon))))await tasa(m);
   let ej=0,ev=0;try{ej=await revisarOrdenes()}catch(e){console.log(e)}try{ev=await revisarEventos()}catch(e){console.log(e)}
   try{ej+=await gestionSistema();if(await buscarEntradas()){ej+=await revisarOrdenes();ej+=await gestionSistema()}}catch(e){console.log(e)}
+  try{await gestionCortos()}catch(e){console.log(e)}
   cobrarPrestamo();comprobarAlertas();foto();
   S.ult=Date.now();save();act=false;$('bAct').style.opacity=1;pintaEstado();renderAll();
   if(!ok&&syms.length>0&&!syms.every(s=>S.info[s]&&S.info[s].precio!=null))toast('No llegan cotizaciones. Prueba en un rato.',1);
@@ -875,7 +901,7 @@ aj('cCap',t=>S.cfg.capital=num(t.value)||10000);aj('cMod',t=>S.cfg.com.modo=t.va
 aj('cFx',t=>S.cfg.fx=num(t.value));aj('cSlip',t=>S.cfg.slip=num(t.value));aj('cItf',t=>S.cfg.itf=t.checked);aj('cRet',t=>S.cfg.ret=num(t.value));aj('cFrac',t=>S.cfg.frac=t.checked);
 aj('cCorto',t=>{if(!t.checked&&Object.keys(S.pos).some(s=>cantidad(s)<0)){t.checked=true;return toast('Cierra antes tus posiciones en corto',1)}S.cfg.corto=t.checked});aj('cGar',t=>S.cfg.gar=num(t.value));aj('cPrest',t=>S.cfg.prest=num(t.value));
 $('reset').onclick=()=>{if(!confirm('¿Reiniciar la cuenta? Se borran posiciones, órdenes e historial y empiezas con '+eur(S.cfg.capital)+'. Se mantienen tus ajustes, seguimiento y alertas.'))return;
-  const keep={sis:{lista:sis().lista,universo:sis().universo,filtros:sis().filtros},metodos:S.metodos,cfg:S.cfg,watch:S.watch,alertas:S.alertas,info:S.info};S=Object.assign(nuevo(),keep);S.cash=S.depositos=S.cfg.capital;foto();save();renderAll();toast('Cuenta reiniciada')};
+  const keep={cortos:S.cortos,sis:{lista:sis().lista,universo:sis().universo,filtros:sis().filtros},metodos:S.metodos,cfg:S.cfg,watch:S.watch,alertas:S.alertas,info:S.info};S=Object.assign(nuevo(),keep);S.cash=S.depositos=S.cfg.capital;foto();save();renderAll();toast('Cuenta reiniciada')};
 $('ingreso').onclick=()=>{$('mImp').value='';$('mModal').classList.add('on')};$('mClose').onclick=()=>$('mModal').classList.remove('on');
 $('mOk').onclick=()=>{const v=num($('mImp').value);if(!v)return;if(v<0&&-v>resumen().disponible)return toast('No tienes tanto disponible',1);S.cash+=v;S.depositos+=v;S.movs.push({id:nid('m'),t:Date.now(),tipo:v>0?'ingreso':'retirada',eur:v,nota:v>0?'Ingreso de dinero':'Retirada de dinero'});foto();save();$('mModal').classList.remove('on');renderAll();toast('Hecho')};
 $('bkExport').onclick=()=>descargar(new Blob([JSON.stringify({app:'bolsa',version:1,datos:S},null,1)],{type:'application/json'}),'bolsa-'+hoyISO()+'.json');
@@ -892,10 +918,10 @@ $('diag').onclick=async()=>{const res=$('diagRes'),lin=[];const pinta=f=>res.inn
 $('forzarAct').onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)if(r.scope.includes('/Bolsa'))await r.unregister();const ks=await caches.keys();for(const k of ks)if(k.startsWith('bolsa-v'))await caches.delete(k)}catch(e){}location.reload()};
 
 /* ================= Navegación ================= */
-const TIT={vCar:'Cartera',vMer:'Mercado',vOrd:'Órdenes',vRes:'Resultados',vMet:'Sistema',vAju:'Ajustes'};
+const TIT={vCar:'Cartera',vMer:'Mercado',vOrd:'Órdenes',vRes:'Resultados',vMet:'Sistema',vCor:'Cortos CFD',vAju:'Ajustes'};
 function show(v){if(v==='vMer'&&!act)setTimeout(()=>actualizar(false),50);document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('tit').textContent=TIT[v];renderAll();scrollTo(0,0)}
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
-function renderAll(){renderCar();renderOrd();if($('vMer').classList.contains('on'))renderMer();if($('vRes').classList.contains('on'))renderRes();if($('vAju').classList.contains('on'))renderAju();if($('vMet').classList.contains('on')){renderMet();renderSis()}}
+function renderAll(){renderCar();renderOrd();if($('vMer').classList.contains('on'))renderMer();if($('vRes').classList.contains('on'))renderRes();if($('vAju').classList.contains('on'))renderAju();if($('vMet').classList.contains('on')){renderMet();renderSis()}if($('vCor').classList.contains('on'))renderCortos()}
 $('bAct').onclick=()=>actualizar(true);
 
 
@@ -904,10 +930,12 @@ $('bAct').onclick=()=>actualizar(true);
 <script src="vista-sistema.js"></script>
 <script src="buscador.js"></script>
 <script src="vista-buscador.js"></script>
+<script src="cortos.js"></script>
+<script src="vista-cortos.js"></script>
 <script>
 /* ================= Arranque ================= */
 load();
-{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('App actualizada: reenvío de avisos'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
+{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('App actualizada: pestaña Cortos CFD'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
 if(!S.hist.length)foto();renderAll();pintaEstado();
 actualizar(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(S.ult||0)>2*6e4)actualizar(false)});

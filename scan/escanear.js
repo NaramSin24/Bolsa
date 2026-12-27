@@ -1,6 +1,6 @@
 /* Analiza cada noche las acciones de EE. UU. y escribe scan.json (lo ejecuta GitHub Actions). */
 const fs=require('fs');
-const S=require('../sistema.js');
+const S=require('../sistema.js'),K=require('../cortos.js');
 const MINCAP=+process.env.MINCAP||1e9,MINDV=5,SALIDA=process.env.SALIDA||'scan.json';
 // Yahoo responde 429 a un User-Agent de navegador completo desde GitHub: usar el corto
 const UA={'User-Agent':'Mozilla/5.0','Accept':'application/json'};
@@ -45,6 +45,7 @@ function metricas(bs){
   return{p,dv:bs.slice(-50).reduce((s,b)=>s+b.c*b.v,0)/50/1e6,mom:m.score,apto:m.apto?1:0,s200:p>S.mediaC(bs,i,200)?1:0,dmax:(1-p/max)*100,
     piv,dpiv:(p/piv-1)*100,stop,dstop:(piv-stop)/piv*100,vr:vm?(bs[i].v/vm-1)*100:null,
     ...ruptura(bs,i),
+    corto:K.senalCorto(bs,i)?2:K.contextoCorto(bs,i)?1:0,
     fuerza:0.4*ret(63)+0.2*ret(126)+0.2*ret(189)+0.2*ret(252)}}
 /* C, A y ROIC a partir de las cuentas publicadas (beneficio neto; Yahoo no da el BPA de forma fiable) */
 function cuentas(res){
@@ -74,8 +75,8 @@ async function main(){
   const alcista=spy[spy.length-1].c>S.mediaC(spy,spy.length-1,200);
   const tend=filas.filter(f=>f.s200&&f.dmax<=35&&f.dv>=5);console.log('Con cuentas:',tend.length);
   await enParalelo(tend,4,async f=>Object.assign(f,await fundamentales(f.s)));
-  const campos=['s','n','p','dv','mom','apto','s200','dmax','piv','dpiv','stop','dstop','vr','rs','c','a','roic','rompe','pivr'];
-  const dec={p:2,piv:2,stop:2,rs:0,a:0,apto:0,s200:0,rompe:0,pivr:2};
+  const campos=['s','n','p','dv','mom','apto','s200','dmax','piv','dpiv','stop','dstop','vr','rs','c','a','roic','rompe','pivr','corto'];
+  const dec={p:2,piv:2,stop:2,rs:0,a:0,apto:0,s200:0,rompe:0,pivr:2,corto:0};
   fs.writeFileSync(SALIDA,JSON.stringify({fecha:new Date(fecha*1000).toISOString().slice(0,10),total:filas.length,alcista,campos,
     filas:filas.map(f=>campos.map(c=>c==='s'||c==='n'?f[c]:red(f[c],dec[c]??1)))}));
   console.log('Escrito',SALIDA,filas.length,'valores')}
