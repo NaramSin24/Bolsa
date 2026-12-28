@@ -62,12 +62,12 @@ function sesion(E,d,velas,eur,div,sen,alcista,c=S.SIS0,sp=null){
 /* ---------- Tarea nocturna ---------- */
 const espera=ms=>new Promise(r=>setTimeout(r,ms));
 /* Velas diarias de dos años y dividendos. null: Yahoo ya no conoce el valor. Si no llega, se para todo y mañana se hace el día pendiente */
-async function historia(s){
+async function historia(s,viva){
   for(let i=0;i<5;i++){
     try{const r=await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?interval=1d&range=2y&events=div%2Csplit`,{headers:{'User-Agent':'Mozilla/5.0',Accept:'application/json'},signal:AbortSignal.timeout(30000)});
       if(r.status===404)return null;
       if(r.ok){const x=(await r.json()).chart.result[0],g=(x.meta&&x.meta.gmtoffset)||0;if(x.timestamp){const {barras}=require('./escanear.js');
-        return{bs:barras(x),div:new Map(Object.values((x.events||{}).dividends||{}).map(d=>[Math.floor((d.date+g)/86400),d.amount]))}}}}catch(e){}
+        return{bs:barras(x,viva),div:new Map(Object.values((x.events||{}).dividends||{}).map(d=>[Math.floor((d.date+g)/86400),d.amount]))}}}}catch(e){}
     await espera(1500*2**i)}
   throw new Error('No llegan los precios de '+s)}
 /* Lo que rinde el fondo en la sesión d desde la última que se procesó */

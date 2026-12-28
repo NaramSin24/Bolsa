@@ -102,6 +102,7 @@ tr:last-child td{border-bottom:0}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#0f1d29;border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + var(--sab))}
 nav button{flex:1;background:transparent;border:0;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;padding:5px 1px}
 nav button .i{font-size:19px;line-height:1}
+nav:has(button:nth-child(9)) button{font-size:9.3px;padding:5px 0}
 nav button.on{color:var(--ac)}
 nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--warn);color:#000;font-size:10px;border-radius:99px;padding:0 5px}
 .view{display:none}.view.on{display:block}
@@ -249,6 +250,31 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
     <div class="card"><details><summary><b>Qué esperar</b></summary><p class="small" style="line-height:1.6;margin-bottom:0">En la prueba de 2011 a 2026 ganó un 16,1 % anual, frente al 14,5 % del S&amp;P 500. Con freno, un 13,1 %. La ventaja no está demostrada: puede ser suerte. Cuenta con caídas del 35 % o más y con años por detrás del índice.</p></details></div>
   </section>
 
+  <!-- REBOTE -->
+  <section id="vReb" class="view">
+    <div class="aviso" style="margin:0 0 12px">Sistema en prueba, con dinero ficticio. No es una recomendación de compra.</div>
+    <div class="card"><div id="rebCta"></div><div id="rebGraf" style="display:none;height:220px;margin-top:10px"></div><div class="leyenda" id="rebLey"></div></div>
+    <div class="card" id="rebPlan"></div>
+    <div class="card" id="rebPos"></div>
+    <div class="card" id="rebSen"></div>
+    <div class="card" id="rebOps"></div>
+    <div class="card"><details><summary><b>Las reglas</b></summary><p class="small" style="line-height:1.6;margin-bottom:0">Compra acciones muy fuertes justo después de una caída brusca y las vende en cuanto rebotan. Decide con cada cierre y opera en la apertura siguiente, sin pedirte permiso.</p><ol class="small" style="padding-left:18px;line-height:1.6">
+      <li><b>Candidatas:</b> las 1.000 acciones de EE. UU. que más dinero mueven, desde 5 $. Sin fondos, preferentes ni sociedades «L.P.».</li>
+      <li><b>Fuerza:</b> entre el 10 % que más ha subido, sumando su puesto en los últimos 12 meses (sin contar el último) y en los últimos 6.</li>
+      <li><b>Caída:</b> RSI de 2 sesiones por debajo de 10, y precio a más de 2,5 movimientos diarios normales por debajo de su media de 20 sesiones.</li>
+      <li><b>Veto:</b> si ese día cae más de un 8 % con más del triple de volumen, suele haber una mala noticia y no se compra.</li>
+      <li><b>Compra:</b> hasta 7 acciones, con 1/7 de la cuenta cada una. Si hay más señales que huecos, primero las que más han caído.</li>
+      <li><b>Venta:</b> tras el primer cierre con el RSI por encima de 50, o tras 10 sesiones si no llega. Sin stop.</li>
+      <li><b>Dinero parado:</b> en un fondo del S&amp;P 500 mientras el índice cierre sobre su media de 200 sesiones. Si no, en efectivo.</li>
+      <li><b>Costes:</b> 1 € + 0,05 % y 0,05 % de deslizamiento por orden, también en el fondo. Un 0,25 % para cambiar los 10.000 € a dólares, una sola vez.</li>
+      <li><b>Parada:</b> deja de comprar si la cuenta cae más de un 45 % desde su máximo, o si tras 200 operaciones la media es de pérdida.</li></ol>
+      <p class="mut small">Precios de Yahoo Finanzas.</p></details></div>
+    <div class="card"><details><summary><b>Qué esperar</b></summary><div class="small" style="line-height:1.6"><p>En la prueba de 2005 a 2026 ganó un 29,8 % anual, frente al 10,6 % del S&amp;P 500, con una caída del 38 % en el peor momento. Fuera de una prueba suele quedar la mitad de la ventaja.</p>
+      <p>Además hace unas 190 compras al año, así que las comisiones pesan mucho. Con la mitad de la ventaja, cuenta con esto:</p>
+      <ul style="padding-left:18px"><li>Con las comisiones de esta app, un 6 o 7 % al año: menos que el índice.</li><li>Con las de Interactive Brokers por niveles (0,35 $ por orden), un 14 o 15 %.</li></ul>
+      <p style="margin-bottom:0">Las rachas malas son normales: un mes puede acabar entre −10 y +10 %, un trimestre entre −14 y +20 % y un año entre −23 y +52 %.</p></div></details></div>
+  </section>
+
   <!-- AJUSTES -->
   <section id="vAju" class="view">
     <div class="card"><h2>Módulo privado</h2><p class="mut small" style="margin:6px 0 0">Un archivo tuyo que añade métodos. Se guarda solo en este móvil. Carga únicamente archivos de confianza: pueden leer los datos de la app.</p><p class="small" id="modTxt"></p>
@@ -305,6 +331,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
   <button data-v="vMet"><span class="i">🧭</span>Sistema</button>
   <button data-v="vCor"><span class="i">🔻</span>Cortos</button>
   <button data-v="vMot"><span class="i">✈️</span>Motores</button>
+  <button data-v="vReb"><span class="i">🏀</span>Rebote</button>
 </nav>
 
 <!-- Gráfico de un valor -->
@@ -406,7 +433,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <script src="metodos.js"></script>
 <script src="sistema.js"></script>
 <script>
-const APP_VER='15 · 28 dic 2026';
+const APP_VER='16 · 28 dic 2026';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
@@ -661,7 +688,7 @@ async function actualizar(manual){
   const syms=[...new Set([...todasPos().map(p=>p.sym),...S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.sym),...S.alertas.filter(a=>a.on).map(a=>a.sym),...(verMer?[...S.watch,...IND.map(x=>x[0])]:[])])]
     .filter(s=>!S.info[s]||Date.now()-(S.info[s].act||0)>45e3);
   let ok=0;const cola=[...syms];
-  await Promise.all([cargarAuto().then(()=>leePermiso(manual)),cargarMot(),...[1,2,3,4].map(async()=>{while(cola.length){const s=cola.shift();if(await cotizar(s))ok++}})]);
+  await Promise.all([cargarAuto().then(()=>leePermiso(manual)),cargarMot(),cargarReb(),...[1,2,3,4].map(async()=>{while(cola.length){const s=cola.shift();if(await cotizar(s))ok++}})]);
   for(const m of new Set(todasPos().map(p=>p.mon).concat(S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.mon))))await tasa(m);
   let ej=0,ev=0;try{ponFondo()}catch(e){console.log(e)}try{ej=await revisarOrdenes()}catch(e){console.log(e)}try{ev=await revisarEventos()}catch(e){console.log(e)}
   try{ej+=await gestionSistema();if(await buscarEntradas()){ej+=await revisarOrdenes();ej+=await gestionSistema()}}catch(e){console.log(e)}
@@ -1041,10 +1068,10 @@ $('diag').onclick=async()=>{const res=$('diagRes'),lin=[];const pinta=f=>res.inn
 $('forzarAct').onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)if(r.scope.includes('/Bolsa'))await r.unregister();const ks=await caches.keys();for(const k of ks)if(k.startsWith('bolsa-v'))await caches.delete(k)}catch(e){}location.reload()};
 
 /* ================= Navegación ================= */
-const TIT={vCar:'Cartera',vMer:'Mercado',vOrd:'Órdenes',vRes:'Resultados',vMet:'Sistema',vCor:'Cortos CFD',vMot:'Tres Motores',vAju:'Ajustes'};
+const TIT={vCar:'Cartera',vMer:'Mercado',vOrd:'Órdenes',vRes:'Resultados',vMet:'Sistema',vCor:'Cortos CFD',vMot:'Tres Motores',vReb:'Rebote',vAju:'Ajustes'};
 function show(v){if(v==='vMer'&&!act)setTimeout(()=>actualizar(false),50);document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('tit').textContent=TIT[v];renderAll();scrollTo(0,0)}
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};$('bAju').onclick=()=>show('vAju');
-function renderAll(){renderCar();renderOrd();if($('vMer').classList.contains('on'))renderMer();if($('vRes').classList.contains('on'))renderRes();if($('vAju').classList.contains('on'))renderAju();if($('vMet').classList.contains('on')){renderMet();renderSis()}if($('vCor').classList.contains('on'))renderCortos();if($('vMot').classList.contains('on'))renderMot()}
+function renderAll(){renderCar();renderOrd();if($('vMer').classList.contains('on'))renderMer();if($('vRes').classList.contains('on'))renderRes();if($('vAju').classList.contains('on'))renderAju();if($('vMet').classList.contains('on')){renderMet();renderSis()}if($('vCor').classList.contains('on'))renderCortos();if($('vMot').classList.contains('on'))renderMot();if($('vReb').classList.contains('on'))renderReb()}
 $('bAct').onclick=()=>actualizar(true);
 
 
@@ -1056,6 +1083,7 @@ $('bAct').onclick=()=>actualizar(true);
 <script src="cortos.js"></script>
 <script src="vista-cortos.js"></script>
 <script src="vista-motores.js"></script>
+<script src="vista-rebote.js"></script>
 <script src="permiso.js"></script>
 <script src="fondo.js"></script>
 <script src="vista-permisos.js"></script>
@@ -1066,7 +1094,7 @@ $('bAct').onclick=()=>actualizar(true);
 <script>
 /* ================= Arranque ================= */
 load();
-{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('Desde ahora, nada se compra sin tu permiso'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
+{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('Nueva pestaña: Rebote'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
 if(!S.hist.length)foto();cargarModulo();renderAll();pintaEstado();
 actualizar(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(S.ult||0)>2*6e4)actualizar(false)});

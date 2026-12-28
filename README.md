@@ -9,11 +9,12 @@ Cada noche GitHub Actions analiza las acciones de EE. UU. y publica el resultado
 - `scan.json`: las métricas para el buscador.
 - `sistema.json`: la cuenta de Sistema. Propone comprar las rupturas de cada cierre en la apertura siguiente y no hace nada sin permiso.
 - `motores.json`: la cartera de Tres Motores, un método de selección de acciones del S&P 500.
+- `rebote.json`: la cuenta de Rebote. Compra acciones fuertes tras una caída brusca, las vende al rebotar y opera sola, sin pedir permiso.
 - `velas.json` y `dias.json`: velas de los valores más cercanos a sus máximos o mínimos y las diez últimas sesiones de todos, para no depender de los intermediarios de precios.
 
 ## Permisos
 
-Sistema pregunta por correo antes de comprar o vender. Cada aviso es una incidencia de este repositorio y su dueño contesta al correo con «sí», «no» o los números de las operaciones («sí 1»):
+Sistema pregunta por correo antes de comprar o vender. Motores y Rebote no preguntan: llevan sus carteras ficticias solos. Cada aviso es una incidencia de este repositorio y su dueño contesta al correo con «sí», «no» o los números de las operaciones («sí 1»):
 
 - Vale la última respuesta que llegue antes de abrir la bolsa. Sin respuesta, no se hace nada.
 - Una respuesta que no se entiende deja todo sin autorizar.

@@ -1,6 +1,6 @@
-/* Analiza cada noche las acciones de EE. UU. y escribe scan.json, las señales para la cuenta de Sistema y velas.json (lo ejecuta GitHub Actions). */
+/* Analiza cada noche las acciones de EE. UU. y escribe scan.json, las señales para las cuentas de Sistema y Rebote y velas.json (lo ejecuta GitHub Actions). */
 const fs=require('fs'),path=require('path');
-const S=require('../sistema.js'),K=require('../cortos.js'),{senales}=require('../buscador.js');
+const S=require('../sistema.js'),K=require('../cortos.js'),{senales}=require('../buscador.js'),R=require('./rebote.js');
 const MINCAP=+process.env.MINCAP||1e9,MINDV=5,SALIDA=process.env.SALIDA||'scan.json';
 // Yahoo responde 429 a un User-Agent de navegador completo desde GitHub: usar el corto
 const UA={'User-Agent':'Mozilla/5.0','Accept':'application/json'};
@@ -27,10 +27,16 @@ async function deDirectorio(){
     .filter(x=>x.ETF==='N'&&x['Test Issue']==='N'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(x.Symbol)&&!NO_ACCION.test(x['Security Name']))
     .map(x=>({s:x.Symbol.replace('.','-'),n:corto(x['Security Name'])}))}
 async function universo(){const a=await deNasdaq();if(a&&a.length)return a;console.log('Nasdaq no responde: uso el directorio de valores');return deDirectorio()}
-function barras(r){const ts=r.timestamp||[],q=r.indicators.quote[0],g=(r.meta&&r.meta.gmtoffset)||0,out=[];
-  for(let i=0;i<ts.length;i++)if(q.open[i]!=null&&q.high[i]!=null&&q.low[i]!=null&&q.close[i]!=null)out.push({t:ts[i],o:q.open[i],h:q.high[i],l:q.low[i],c:q.close[i],v:q.volume[i]||0,gmt:g});
-  const tp=r.meta&&r.meta.currentTradingPeriod&&r.meta.currentTradingPeriod.regular,u=out[out.length-1];
-  if(u&&tp&&Date.now()/1000<tp.end&&u.t>=tp.start-3600)out.pop(); // la sesión sin cerrar no cuenta
+/* Velas diarias. En .a, el cierre con los dividendos sumados (empieza en 1). Las escisiones a veces vienen contadas dos veces: si ese día sale un cambio
+   de más del 25 %, vale el del cierre, y si también es absurdo, ninguno */
+function barras(r,viva){const ts=r.timestamp||[],q=r.indicators.quote[0],aj=((r.indicators.adjclose||[])[0]||{}).adjclose||q.close,g=(r.meta&&r.meta.gmtoffset)||0,out=[],bien=x=>Math.abs(x-1)<=0.25;
+  const esc=new Set(Object.values((r.events||{}).splits||{}).map(e=>Math.floor((e.date+g)/86400)));let u=null,ua=null;
+  for(let i=0;i<ts.length;i++)if(q.open[i]!=null&&q.high[i]!=null&&q.low[i]!=null&&q.close[i]!=null){
+    const b={t:ts[i],o:q.open[i],h:q.high[i],l:q.low[i],c:q.close[i],v:q.volume[i]||0,gmt:g,a:1},a=aj[i]??null;
+    if(u){const rc=b.c/u.c,ra=a!=null&&ua!=null?a/ua:rc;b.a=u.a*(esc.has(S.dia(b))&&!bien(ra)?(bien(rc)?rc:1):ra)}
+    out.push(b);u=b;ua=a}
+  const tp=r.meta&&r.meta.currentTradingPeriod&&r.meta.currentTradingPeriod.regular;
+  if(!viva&&u&&tp&&Date.now()/1000<tp.end&&u.t>=tp.start-3600)out.pop(); // la sesión sin cerrar no cuenta
   return out}
 async function diarias(sym){const j=await json(`https://query1.finance.yahoo.com/v8/finance/chart/${sym}?interval=1d&range=2y&events=split`);
   const r=j&&j.chart&&j.chart.result&&j.chart.result[0];if(!r||!r.indicators.quote[0].close)return null;
@@ -64,21 +70,24 @@ async function enParalelo(lista,n,fn){let k=0;await Promise.all(Array.from({leng
 const fino=x=>x>=10?+x.toFixed(2):+x.toFixed(4);
 const red=(v,d=1)=>v==null||!isFinite(v)?null:+v.toFixed(d);
 const iso=d=>new Date(d*864e5).toISOString().slice(0,10);
-/* Sesiones cerradas que la cuenta de Sistema aún no ha procesado: normalmente, la última. Si la tarea falló algún día, también las anteriores */
-function pendientes(dias){let f=null;try{f=JSON.parse(fs.readFileSync(path.join(path.dirname(SALIDA),'sistema.json'),'utf8')).fecha}catch(e){}
+/* Sesiones cerradas que una cuenta aún no ha procesado: normalmente, la última. Si la tarea falló algún día, también las anteriores */
+function pendientes(dias,cuenta){let f=null;try{f=JSON.parse(fs.readFileSync(path.join(path.dirname(SALIDA),cuenta+'.json'),'utf8')).fecha}catch(e){}
   return f?dias.filter(d=>iso(d)>f).slice(-15):dias.slice(-1)}
 const rangos=filas=>[...filas].sort((a,b)=>a.fuerza-b.fuerza).forEach((f,i,arr)=>f.rs=1+Math.round(98*i/Math.max(1,arr.length-1)));
 async function main(){
   const spy=await diarias('SPY');if(!spy)throw new Error('Yahoo no responde: no se publica');
-  const dias=spy.map(S.dia),hoy=dias[dias.length-1],porDia=new Map(pendientes(dias).map(d=>[d,[]])),alcistaEn=d=>{const i=dias.indexOf(d);return spy[i].c>S.mediaC(spy,i,200)};
+  const dias=spy.map(S.dia),hoy=dias[dias.length-1],porDia=new Map(pendientes(dias,'sistema').map(d=>[d,[]])),paraReb=new Map(pendientes(dias,'rebote').map(d=>[d,[]])),alcistaEn=d=>{const i=dias.indexOf(d);return spy[i].c>S.mediaC(spy,i,200)};
   const uni=await universo();console.log('Universo:',uni.length);
-  const filas=[],ultimas=new Map();let fallos=0,fecha=0;
-  await enParalelo(uni,5,async(u,k)=>{const bs=await diarias(u.s);if(!bs){fallos++;return}
+  const filas=[],ultimas=new Map(),extra=R.EXTRA.filter(e=>!uni.some(u=>u.s===e.s)).map(e=>({...e,solo:1}));let fallos=0,fecha=0,conVelas=0;
+  await enParalelo([...uni,...extra],5,async(u,k)=>{const bs=await diarias(u.s);if(!bs){fallos++;return}
+    if(bs.length>200)conVelas++;for(const [d,L] of paraReb){const i=bs.findIndex(b=>S.dia(b)===d),m=i<0?null:R.medidas(bs,i);if(i>=200)L.con=(L.con||0)+1;if(m&&m.dv>=MINDV)L.push({s:u.s,n:u.n,...m})}
+    if(u.solo)return;
     const mete=(L,m)=>{if(m&&m.dv>=MINDV)L.push(Object.assign({s:u.s,n:u.n},m));return m&&m.dv>=MINDV};
     if(mete(filas,metricas(bs))){fecha=Math.max(fecha,bs[bs.length-1].t);const x=bs.slice(-10);x.sp=bs.sp;ultimas.set(u.s,x)}
     for(const [d,L] of porDia){const i=bs.findIndex(b=>S.dia(b)===d);if(i>=0)mete(L,metricas(bs.slice(0,i+1)))}
     if(k%250===0)console.log(k,'revisados,',fallos,'sin datos')});
   if(fallos>uni.length*0.3)throw new Error(`Faltan ${fallos} de ${uni.length}: no se publica`);
+  try{guardaRebote(paraReb,conVelas)}catch(e){console.log('Rebote, sin listas:',e.message)}
   rangos(filas);
   // Las cuentas solo se piden para los que están en tendencia
   const alcista=alcistaEn(hoy);
@@ -93,6 +102,11 @@ async function main(){
   fs.writeFileSync(SALIDA,JSON.stringify({fecha:new Date(fecha*1000).toISOString().slice(0,10),total:filas.length,alcista,spy:{c:red(spy[u].c,2),m:red(S.mediaC(spy,u,200),2)},campos,
     filas:filas.map(f=>campos.map(c=>c==='s'||c==='n'?f[c]:red(f[c],dec[c]??1)))}));
   console.log('Escrito',SALIDA,filas.length,'valores')}
+/* Listas de Rebote de cada sesión pendiente. Si de alguna faltan muchas acciones, esa y las siguientes esperan a la noche siguiente */
+function guardaRebote(paraReb,total){
+  if(!process.env.REBOTE)return;const o=[];
+  for(const [d,L] of paraReb){if(!(L.con>=total*0.9)){console.log('Rebote: el',iso(d),'faltan demasiados precios');break}o.push({d,sen:R.lista(L)})}
+  fs.writeFileSync(process.env.REBOTE,JSON.stringify(o));console.log('Rebote',o.map(x=>iso(x.d)+': '+(x.sen.map(f=>f.s).join(' ')||'ninguna')).join(' · '))}
 /* Señales de cada sesión pendiente, con su puesto y sus cuentas, para scan/auto.js */
 async function guardaSenales(porDia,cuentasDe,alcistaEn){
   if(!process.env.SENALES)return;const o=[];

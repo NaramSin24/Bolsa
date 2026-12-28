@@ -39,10 +39,12 @@ jobs:
             git archive FETCH_HEAD | tar -x -C "$PUB"
           elif [ $n -ne 2 ]; then echo "No se puede leer la rama datos"; exit 1; fi
       - name: Buscador de acciones
+        id: buscador
         run: node scan/escanear.js
         env:
           SALIDA: ${{ github.workspace }}/pub/scan.json
           SENALES: ${{ runner.temp }}/senales.json
+          REBOTE: ${{ runner.temp }}/rebote.json
       # Si una de las partes falla, las otras se publican igual y la tarea sale en rojo
       - name: Cuenta de Sistema, con los permisos que ha dado el dueño (si hoy falla, mañana se pone al día)
         if: ${{ success() }}
@@ -50,6 +52,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DUENO: ${{ github.repository_owner }}
+      - name: Cuenta de Rebote, que opera sola (si hoy falla, mañana se pone al día)
+        if: ${{ !cancelled() && steps.buscador.outcome == 'success' }}
+        run: node scan/rebote.js "$PUB" "$RUNNER_TEMP/rebote.json"
       - name: Tres Motores
         if: ${{ !cancelled() && steps.previo.outcome == 'success' }}
         run: node scan/motores.js "$PUB"
