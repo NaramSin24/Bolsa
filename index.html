@@ -129,6 +129,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <main>
   <!-- CARTERA -->
   <section id="vCar" class="view on">
+    <div class="card" id="permCard" style="display:none;margin-bottom:14px"></div>
     <div class="chips" id="cChips" style="margin-bottom:10px"></div>
     <div class="card" id="hero"></div>
     <div class="card" id="posCard"></div>
@@ -174,13 +175,13 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
   <section id="vMet" class="view">
     <div class="card" id="gReg"></div>
     <div class="card" id="gCta"></div>
-    <div class="card"><div class="between"><h2>Elegir a mano</h2><button class="sm fit" id="wNuevo">Añadir</button></div><p class="mut small" style="margin:6px 0 0">Opcional. Lo que vigiles aquí se compra en otra cuenta de 10.000 €, «Sistema a mano», para ver si tu criterio mejora al automático. <span id="wCta"></span></p><div id="wLista"></div></div>
+    <div class="card"><div class="between"><h2>Elegir a mano</h2><button class="sm fit" id="wNuevo">Añadir</button></div><p class="mut small" style="margin:6px 0 0">Opcional. Lo que vigiles aquí se compra en otra cuenta de 10.000 €, «Sistema a mano», para ver si tu criterio mejora al de Sistema. <span id="wCta"></span></p><div id="wLista"></div></div>
     <div class="card"><div class="between"><h2>Buscador de acciones</h2><button class="sm fit" id="bqReset">Filtros del sistema</button></div>
       <p class="mut small" style="margin:6px 0">Acciones de EE. UU. desde 1.000 millones de capitalización que negocian al menos 5 millones de dólares al día, analizadas cada noche.</p>
       <details><summary class="small">Cambiar filtros</summary><div id="bqFil"></div></details>
       <button class="pri mt" id="bqBtn" style="width:100%">Buscar</button><div id="bqRes"></div></div>
     <div class="card"><h2>Avisos por correo</h2>
-      <p class="mut small" style="margin:6px 0">Para recibir otra vez el último aviso: abre GitHub, toca <b>Run workflow</b> y confirma.</p>
+      <p class="mut small" style="margin:6px 0">Cuando Sistema quiera comprar o vender, el correo te pedirá permiso: contesta <b>sí</b>, <b>no</b> o los números. Para recibir otra vez el último aviso: abre GitHub, toca <b>Run workflow</b> y confirma.</p>
       <a href="https://github.com/NaramSin24/Bolsa/actions/workflows/buscador.yml" target="_blank" rel="noopener"><button class="mt" style="width:100%">Reenviar último aviso</button></a></div>
     <div class="card"><h2>Momentum (Clenow)</h2>
       <label for="rSyms">Tu universo (hasta 30 valores)</label><textarea id="rSyms" autocapitalize="characters" placeholder="STX, MU, WDC, VRT"></textarea>
@@ -297,7 +298,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 </main>
 
 <nav>
-  <button data-v="vCar" class="on"><span class="i">💼</span>Cartera</button>
+  <button data-v="vCar" class="on"><span class="i">💼</span>Cartera<span class="badge" id="nPerm" style="display:none"></span></button>
   <button data-v="vMer"><span class="i">🔎</span>Mercado</button>
   <button data-v="vOrd"><span class="i">📋</span>Órdenes<span class="badge" id="nPend" style="display:none"></span></button>
   <button data-v="vRes"><span class="i">📊</span>Resultados</button>
@@ -405,7 +406,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <script src="metodos.js"></script>
 <script src="sistema.js"></script>
 <script>
-const APP_VER='14 · 28 dic 2026';
+const APP_VER='15 · 28 dic 2026';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
@@ -425,7 +426,8 @@ const KEY='bolsa_v1';
 const CFG0={capital:10000,com:{modo:'mixto',fijo:1,pct:0.05,min:1,max:0},fx:0.25,slip:0.05,itf:true,ret:19,frac:false,corto:false,gar:50,prest:3,bench:'^GSPC'};
 const nuevo=()=>({cfg:JSON.parse(JSON.stringify(CFG0)),inicio:Date.now(),cash:CFG0.capital,depositos:CFG0.capital,pos:{},ordenes:[],movs:[],watch:['^GSPC','^IBEX','AAPL','MSFT','SAN.MC','IWDA.AS'],info:{},fx:{},alertas:[],hist:[],eventos:{},ultPrest:Date.now()});
 let S=nuevo();
-function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.cfg){S=Object.assign(nuevo(),j);S.cfg=Object.assign(JSON.parse(JSON.stringify(CFG0)),j.cfg);S.cfg.com=Object.assign({},CFG0.com,j.cfg.com||{})}}catch(e){}separaCuentas()}
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.cfg){S=Object.assign(nuevo(),j);S.cfg=Object.assign(JSON.parse(JSON.stringify(CFG0)),j.cfg);S.cfg.com=Object.assign({},CFG0.com,j.cfg.com||{})}}catch(e){}separaCuentas();
+  for(const o of S.ordenes)if(o.cta==='metodo'&&o.estado==='pendiente'&&o.lado==='compra'&&!o.cierra&&o.perm===undefined)o.perm=0} // hasta la versión 14 no pedía permiso
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('No se pudo guardar',1)}}
 
 /* ================= Red: Yahoo a través de intermediarios ================= */
@@ -541,7 +543,7 @@ function aplicar(sym,nombre,m,lado,q,precio,r,t,nota,origen,met,cu){
     l.q-=Math.sign(l.q)*usa;l.eur-=costeL;cerrado+=usa;if(Math.abs(l.q)<1e-9)p.lotes.shift();resto-=Math.sign(resto)*usa}
   if(Math.abs(resto)>1e-9){const vEUR=aEUR(Math.abs(resto)*precio,m,r),parte=c.total*Math.abs(resto)/q;
     p.lotes.push({met:met||'',q:resto,p:precio,eur:resto>0?vEUR+parte:-(vEUR-parte),t});p.lotes.sort((a,b)=>a.t-b.t)}
-  const bruto=c.v;K.cash+=lado==='compra'?-(bruto+c.total):(bruto-c.total);
+  const bruto=c.v;mueveCaja(K,lado==='compra'?-(bruto+c.total):bruto-c.total,t,bruto);
   if(!p.lotes.length)delete K.pos[sym];else p.ult=precio;
   S.movs.push({id:nid('m'),cta:cu||undefined,t,tipo:lado,sym,nombre,mon:m,q,p:precio,r:r??1,eur:+bruto.toFixed(2),com:c.com,fxc:c.fx,itf:c.itf,pl:cerrado?+pl.toFixed(2):null,nota:nota||'',origen:origen||'',met:met||'',mets:cerrado?mets:null});
   // Los stop loss / take profit no pueden cerrar más de lo que tienes
@@ -579,7 +581,7 @@ async function ejecutarOrden(o,precio,t){
     if(tengo>0&&o.cierra){o.q=tengo}else{o.estado='cancelada';o.motivoFin='No tenías acciones suficientes';o.tFin=Date.now();return true}}
   if(o.stopMax&&!stopValido(precio,o.sl,{stopMax:o.stopMax})){o.estado='cancelada';o.motivoFin='El stop quedaba a más del 8 % (o por encima del precio)';o.tFin=Date.now();return true}
   if(o.tope&&precio>o.tope*1.0006){o.estado='cancelada';o.motivoFin='Hueco de más del 5 % sobre el pivote';o.tFin=Date.now();return true}
-  if(o.lado==='compra'){const vale=()=>{const c=costes(o.sym,'compra',o.q,precio,o.mon,r);return c.v+c.total},libre=resumen(o.cta).disponible+(o.reserva||0);let need=vale();
+  if(o.lado==='compra'){const F=cta(o.cta),vale=()=>{const c=costes(o.sym,'compra',o.q,precio,o.mon,r);return c.v+c.total+(F.fondo?ordenF(c.v):0)},libre=(resumen(o.cta).disponible+(o.reserva||0))/crecidoDesde(F,t);let need=vale();
     if(o.cta&&need>libre){const q=Math.floor(o.q*libre/need*0.999);if(q>=o.q/2){o.q=q;need=vale()}} // un sistema compra lo que le quepa, si es al menos la mitad
     if(tengo>=0&&need>libre+0.01){o.estado='cancelada';o.motivoFin='Saldo insuficiente al ejecutarse';o.tFin=Date.now();return true}}
   o.estado='ejecutada';o.px=precio;o.tFin=t;
@@ -613,6 +615,7 @@ async function revisarOrdenes(){
         if(o.caduca&&bt>o.caduca)break;
         if(o.estado!=='pendiente')break;
         const px=cruza(o,b,prev);
+        if(px!=null&&faltaPermiso(o)){Object.assign(o,{estado:'cancelada',perm:-1,motivoFin:'Llegó al precio sin tu permiso',tFin:Math.max(bt,o.t)});break}
         if(px!=null){if(await ejecutarOrden(o,+px.toFixed(4),Math.max(bt,o.t)))n++;hecho=true;break}prev=b.c}
       if(!hecho&&o.estado==='pendiente'){if(bs.length)o.tRev=Math.max(t0,bs[bs.length-1].t*1000+1);
         if(o.validez==='dia'&&Date.now()>o.expira){o.estado='caducada';o.tFin=o.expira;o.motivoFin='Era solo para ese día'}
@@ -627,7 +630,7 @@ function aplicaSplits(sym,splits){let n=0;
     const ka='a:s:'+sym+':'+s.date,as=S.eventos[ka]?[]:S.alertas.filter(a=>a.on&&a.sym===sym&&a.t<t);if(as.length){S.eventos[ka]=1;as.forEach(a=>a.precio/=f)}
     for(const c of propias()){const k=(c?c+':':'')+'s:'+sym+':'+s.date;if(S.eventos[k])continue;
       const p=cta(c).pos[sym],ls=p?p.lotes.filter(l=>l.t<t):[],os=S.ordenes.filter(o=>de(o,c)&&o.sym===sym&&o.estado==='pendiente'&&o.t<t);if(!ls.length&&!os.length)continue;
-      S.eventos[k]=1;n++;ls.forEach(l=>{l.q*=f;l.p/=f});os.forEach(o=>{o.q*=f;if(!o.sis)for(const x of ['lim','stop','sl','tp','ext','tope'])if(o[x])o[x]/=f}); // las de «Sistema a mano» las ajusta gestionSistema
+      S.eventos[k]=1;n++;ls.forEach(l=>{l.q*=f;l.p/=f});os.forEach(o=>{o.q*=f;if(!o.sis)for(const x of ['lim','stop','sl','tp','ext','tope'])if(o[x])o[x]/=f;if(o.vale)o.vale={q:o.vale.q*f,stop:o.vale.stop/f,sl:o.vale.sl/f}}); // las de «Sistema a mano» las ajusta gestionSistema
       if(!ls.length)continue;p.ult/=f;const l=c==='metodo'&&((S.priv||{}).largos||{})[sym];if(l)l.stop/=f;
       S.movs.push({id:nid('m'),cta:c||undefined,t,tipo:'split',sym,nombre:p.nombre,mon:p.mon,factor:f,nota:'Split '+s.numerator+':'+s.denominator})}}
   return n}
@@ -643,7 +646,7 @@ async function revisarEventos(){
     for(const d of Object.values(ev.dividends||{})){const k=pre+'d:'+p.sym+':'+d.date;if(S.eventos[k])continue;S.eventos[k]=1;
       const q=cantidadEn(p.sym,d.date*1000,c);if(!q)continue;const rt=await tasa(p.mon);if(rt==null){delete S.eventos[k];continue}
       const bruto=aEUR(q*d.amount,p.mon,rt);const neto=q>0?bruto*(1-num(S.cfg.ret)/100):bruto;
-      cta(c).cash+=neto;S.movs.push({id:nid('m'),cta:de_,t:d.date*1000,tipo:'div',sym:p.sym,nombre:p.nombre,mon:p.mon,q,p:d.amount,eur:+neto.toFixed(2),bruto:+bruto.toFixed(2),nota:q>0?'Dividendo neto (retención '+S.cfg.ret+' %)':'Dividendo pagado por estar en corto'});n++}
+      mueveCaja(cta(c),neto,d.date*1000);S.movs.push({id:nid('m'),cta:de_,t:d.date*1000,tipo:'div',sym:p.sym,nombre:p.nombre,mon:p.mon,q,p:d.amount,eur:+neto.toFixed(2),bruto:+bruto.toFixed(2),nota:q>0?'Dividendo neto (retención '+S.cfg.ret+' %)':'Dividendo pagado por estar en corto'});n++}
   }
   S.ultEventos=hoy;return n}
 function cobrarPrestamo(){const res=resumen(),dias=(Date.now()-(S.ultPrest||Date.now()))/864e5;
@@ -658,9 +661,9 @@ async function actualizar(manual){
   const syms=[...new Set([...todasPos().map(p=>p.sym),...S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.sym),...S.alertas.filter(a=>a.on).map(a=>a.sym),...(verMer?[...S.watch,...IND.map(x=>x[0])]:[])])]
     .filter(s=>!S.info[s]||Date.now()-(S.info[s].act||0)>45e3);
   let ok=0;const cola=[...syms];
-  await Promise.all([cargarAuto(),...[1,2,3,4].map(async()=>{while(cola.length){const s=cola.shift();if(await cotizar(s))ok++}})]);
+  await Promise.all([cargarAuto().then(()=>leePermiso(manual)),cargarMot(),...[1,2,3,4].map(async()=>{while(cola.length){const s=cola.shift();if(await cotizar(s))ok++}})]);
   for(const m of new Set(todasPos().map(p=>p.mon).concat(S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.mon))))await tasa(m);
-  let ej=0,ev=0;try{ej=await revisarOrdenes()}catch(e){console.log(e)}try{ev=await revisarEventos()}catch(e){console.log(e)}
+  let ej=0,ev=0;try{ponFondo()}catch(e){console.log(e)}try{ej=await revisarOrdenes()}catch(e){console.log(e)}try{ev=await revisarEventos()}catch(e){console.log(e)}
   try{ej+=await gestionSistema();if(await buscarEntradas()){ej+=await revisarOrdenes();ej+=await gestionSistema()}}catch(e){console.log(e)}
   try{await gestionCortos()}catch(e){console.log(e)}
   cobrarPrestamo();comprobarAlertas();foto();
@@ -699,12 +702,12 @@ const filasCfd=c=>cortosDe(c).map(([s,x])=>{const g=x.q*(x.px-x.ult)/x.porEuro;r
       <div class="vl"><b>${eur(x.q*x.ult/x.porEuro)}</b><span class="${cls(g)}">${g>=0?'+':''}${eur(g)}</span></div></div>`}).join('');
 function renderCar(){
   if(!ctas().includes(vCta))vCta='';pintaChips('cChips');
-  const K=cta(vCta),r=resumen(vCta),val=valorCta(vCta),ganTot=val-K.depositos,cfdV=val-r.capital;
+  const K=cta(vCta),r=resumen(vCta),val=valorCta(vCta),ganTot=val-K.depositos,cfdV=val-r.capital,F=K.fondo;pintaPermisos();
   $('hero').innerHTML=`<div class="between"><h3 style="color:#b9cde0">${vCta?esc(NCTA[vCta]):'Valor de la cuenta'}</h3><span class="small" style="color:#b9cde0">desde ${fDia(K.inicio)}</span></div>
     <div class="big num">${eur(val)}</div>
     <div class="num ${cls(ganTot)}" style="font-weight:700">${ganTot>=0?'+':''}${eur(ganTot)} (${pct(ganTot*100/(K.depositos||1))}) en total</div>
-    <div class="kpis"><div><span>${K.fija?'Última sesión':'Hoy'}</span><b class="${cls(r.dia)}">${r.dia>=0?'+':''}${eur(r.dia)}</b></div><div><span>Disponible</span><b>${eur(r.disponible)}</b></div><div><span>Invertido</span><b>${eur(r.largo)}</b></div></div>
-    ${r.reservado?`<div class="small" style="color:#b9cde0;margin-top:8px">${eur(r.reservado)} reservados para órdenes de compra pendientes.</div>`:''}${cfdV?`<div class="small" style="color:#b9cde0;margin-top:8px">Incluye ${eur(cfdV)} de su cuenta de cortos.</div>`:''}`;
+    <div class="kpis"><div><span>${K.fija?'Última sesión':'Hoy'}</span><b class="${cls(r.dia)}">${r.dia>=0?'+':''}${eur(r.dia)}</b></div><div><span>${F?'En el fondo':'Disponible'}</span><b>${eur(r.disponible)}</b></div><div><span>${F?'En acciones':'Invertido'}</span><b>${eur(r.largo)}</b></div></div>
+    ${r.reservado?`<div class="small" style="color:#b9cde0;margin-top:8px">${eur(r.reservado)} reservados para órdenes de compra pendientes.</div>`:''}${cfdV?`<div class="small" style="color:#b9cde0;margin-top:8px">Incluye ${eur(cfdV)} de su cuenta de cortos.</div>`:''}${F?`<div class="small" style="color:#b9cde0;margin-top:8px">El dinero sin invertir está en un fondo del S&P 500. Hasta ahora ${F.g<0?'ha perdido':'ha ganado'} ${eur(Math.abs(F.g))}, con ${eur(F.c)} de comisiones.</div>`:''}`;
   $('posCard').innerHTML=`<div class="between"><h2>Posiciones</h2><span class="mut small">${Object.keys(K.pos).length+cortosDe(vCta).length}</span></div>`+(filasPos(vCta)+filasCfd(vCta)||`<div class="vacio">${vCta?esc(NCTA[vCta])+' no tiene posiciones todavía.':'Aún no tienes posiciones.<br>Busca un valor en <b>Mercado</b> y cómpralo.'}</div>`);
 }
 $('posCard').onclick=e=>{const it=e.target.closest('.it');if(it)abrirGrafico(it.dataset.sym)};
@@ -940,7 +943,7 @@ let hFil='todo';
 function renderOrd(){
   const pend=S.ordenes.filter(o=>o.estado==='pendiente').sort((a,b)=>b.t-a.t);
   $('pend').innerHTML=pend.length?pend.map(o=>{const i=S.info[o.sym]||{};return`<div class="it" data-o="${o.id}"><div class="tx"><b>${esc(o.sym)}<span class="tag ${o.lado==='compra'?'c':'v'}">${o.lado==='compra'?'COMPRA':'VENTA'}</span>${o.cierra?'<span class="tag">'+(o.tipo==='stop'?'SL':'TP')+'</span>':''}${tagCta(o)}</b>
-    <span>${qf(o.q)} · ${txtOrden(o)} · ${o.validez==='dia'?'solo hoy':'hasta cancelar'}</span><span>Ahora ${i.precio!=null?money(i.precio,i.mon):'—'} · enviada ${fFecha(o.t)}${o.sl||o.tp?' · con '+(o.sl?'SL '+money(o.sl,o.mon):'')+(o.sl&&o.tp?' y ':'')+(o.tp?'TP '+money(o.tp,o.mon):''):''}</span></div>
+    <span>${faltaPermiso(o)?'<span class="warn">Falta tu permiso</span> · ':''}${qf(o.q)} · ${txtOrden(o)} · ${o.validez==='dia'?'solo hoy':'hasta cancelar'}</span><span>Ahora ${i.precio!=null?money(i.precio,i.mon):'—'} · enviada ${fFecha(o.t)}${o.sl||o.tp?' · con '+(o.sl?'SL '+money(o.sl,o.mon):'')+(o.sl&&o.tp?' y ':'')+(o.tp?'TP '+money(o.tp,o.mon):''):''}</span></div>
     <button class="sm fit dan" data-cancel="${o.id}">Cancelar</button></div>`}).join(''):'<div class="mut small" style="padding:8px 0">No tienes órdenes pendientes.</div>';
   const F={todo:'Todo',ops:'Operaciones',ord:'Órdenes',div:'Dividendos',otros:'Otros'};
   $('hFil').innerHTML=Object.entries(F).map(([k,v])=>`<button class="chip${k===hFil?' on':''}" data-f="${k}">${v}</button>`).join('');
@@ -951,14 +954,14 @@ function renderOrd(){
   if(hFil==='ord')items.push(...S.ordenes.filter(o=>o.estado!=='pendiente').map(o=>({t:o.tFin||o.t,h:`<div class="it" style="cursor:default"><div class="tx"><b>${esc(o.sym)}<span class="tag ${o.lado==='compra'?'c':'v'}">${o.lado.toUpperCase()}</span><span class="tag">${o.estado.toUpperCase()}</span>${tagCta(o)}</b><span>${qf(o.q)} · ${txtOrden(o)}${o.px?' · a '+money(o.px,o.mon):''}</span><span>${fFecha(o.tFin||o.t)}${o.motivoFin?' · '+esc(o.motivoFin):''}</span></div></div>`})));
   items.sort((a,b)=>b.t-a.t);
   $('hist').innerHTML=items.length?items.slice(0,200).map(x=>x.h).join(''):'<div class="mut small" style="padding:8px 0">Todavía no hay movimientos.</div>';
-  const n=pend.length;$('nPend').style.display=n?'inline':'none';$('nPend').textContent=n}
+  const n=pend.filter(o=>!faltaPermiso(o)).length;$('nPend').style.display=n?'inline':'none';$('nPend').textContent=n}
 function filaMov(m){
   if(m.tipo==='compra'||m.tipo==='venta'){const gastos=(m.com||0)+(m.fxc||0)+(m.itf||0);
     return`<div class="it" style="cursor:default"><div class="tx"><b>${esc(m.sym)}<span class="tag ${m.tipo==='compra'?'c':'v'}">${m.tipo.toUpperCase()}</span>${tagCta(m)}</b><span>${qf(m.q)} × ${money(m.p,m.mon)} · ${eur(m.eur)} · gastos ${eur(gastos)}</span><span>${fFecha(m.t)}${m.nota?' · '+esc(m.nota):''}</span></div>
       <div class="vl">${m.pl!=null?`<b class="${cls(m.pl)}">${m.pl>=0?'+':''}${eur(m.pl)}</b><span class="mut">realizado</span>`:''}</div></div>`}
   if(m.tipo==='div')return`<div class="it" style="cursor:default"><div class="tx"><b>${esc(m.sym)}<span class="tag c">DIVIDENDO</span>${tagCta(m)}</b><span>${qf(Math.abs(m.q))} × ${money(m.p,m.mon)} · bruto ${eur(m.bruto)}</span><span>${fDia(m.t)} · ${esc(m.nota)}</span></div><div class="vl"><b class="${cls(m.eur)}">${m.eur>=0?'+':''}${eur(m.eur)}</b></div></div>`;
   return`<div class="it" style="cursor:default"><div class="tx"><b>${esc(m.sym||'Cuenta')}<span class="tag">${esc(m.tipo.toUpperCase())}</span>${tagCta(m)}</b><span>${fFecha(m.t)} · ${esc(m.nota||'')}</span></div><div class="vl">${m.eur!=null?`<b class="${cls(m.eur)}">${eur(m.eur)}</b>`:''}</div></div>`}
-$('pend').onclick=e=>{const id=e.target.dataset.cancel;if(id){const o=S.ordenes.find(x=>x.id===id);if(!confirm('¿Cancelar esta orden?'))return;o.estado='cancelada';o.tFin=Date.now();o.motivoFin='Cancelada por ti';save();renderAll();return}
+$('pend').onclick=e=>{const id=e.target.dataset.cancel;if(id){const o=S.ordenes.find(x=>x.id===id);if(!confirm('¿Cancelar esta orden?'))return;o.estado='cancelada';o.tFin=Date.now();o.motivoFin='Cancelada por ti';if(o.perm!==undefined)o.perm=-1;save();renderAll();return}
   const it=e.target.closest('.it');if(it){const o=S.ordenes.find(x=>x.id===it.dataset.o);if(o)abrirGrafico(o.sym)}};
 $('hFil').onclick=e=>{const b=e.target.closest('.chip');if(b){hFil=b.dataset.f;renderOrd()}};
 $('csv').onclick=()=>{const fil=[['Fecha','Cuenta','Tipo','Símbolo','Nombre','Cantidad','Precio','Divisa','Importe EUR','Comisión','Cambio divisa','ITF','Resultado EUR','Notas']];
@@ -989,7 +992,7 @@ async function renderRes(){
     kv('Operaciones cerradas',ventas.length)+kv('Ganadoras',ventas.length?gan.length+' ('+Math.round(gan.length*100/ventas.length)+' %)':'—')+
     kv('Ganancia media',gan.length?eur(sum(gan)/gan.length):'—')+kv('Pérdida media',per.length?eur(sum(per)/per.length):'—')+
     kv('Factor de beneficio',per.length&&sum(per)?(sum(gan)/Math.abs(sum(per))).toFixed(2).replace('.',','):'—')+
-    kv('Comisiones pagadas',eur(com))+kv('Cambio de divisa e impuestos',eur(fxc))+kv('Dividendos cobrados (netos)',eur(divs))+(pres?kv('Préstamo de títulos',eur(pres)):'');
+    kv('Comisiones pagadas',eur(com))+kv('Cambio de divisa e impuestos',eur(fxc))+kv('Dividendos cobrados (netos)',eur(divs))+(pres?kv('Préstamo de títulos',eur(pres)):'')+(K.fondo?kv('Fondo del S&P 500',`<span class="${cls(K.fondo.g)}">${eur(K.fondo.g)}</span>`)+kv('Comisiones del fondo',eur(K.fondo.c)):'');
   $('cerradas').innerHTML=ventas.length?'<table><tr><th>Fecha</th><th>Valor</th><th class="r">Cant.</th><th class="r">Resultado</th></tr>'+ventas.slice().sort((a,b)=>b.t-a.t).map(m=>`<tr><td>${fDia(m.t)}</td><td>${esc(m.sym)}</td><td class="r">${qf(m.q)}</td><td class="r ${cls(m.pl)}">${m.pl>=0?'+':''}${eur(m.pl)}</td></tr>`).join('')+'</table>':'<div class="mut small">Cuando vendas algo, aquí verás si ganaste o perdiste en cada operación.</div>';
   // Fiscalidad por año (base del ahorro, escala estatal+autonómica general)
   const anos={};ventas.forEach(m=>{const y=new Date(m.t).getFullYear();anos[y]=(anos[y]||0)+m.pl});movs.filter(m=>m.tipo==='div').forEach(m=>{const y=new Date(m.t).getFullYear();anos[y]=(anos[y]||0)+(m.bruto||m.eur)});
@@ -1053,6 +1056,9 @@ $('bAct').onclick=()=>actualizar(true);
 <script src="cortos.js"></script>
 <script src="vista-cortos.js"></script>
 <script src="vista-motores.js"></script>
+<script src="permiso.js"></script>
+<script src="fondo.js"></script>
+<script src="vista-permisos.js"></script>
 <script src="cuenta-auto.js"></script>
 <script src="carrera.js"></script>
 <script src="modulo.js"></script>
@@ -1060,7 +1066,7 @@ $('bAct').onclick=()=>actualizar(true);
 <script>
 /* ================= Arranque ================= */
 load();
-{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('Sistema ya elige y opera solo. Míralo en su pestaña'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
+{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('Desde ahora, nada se compra sin tu permiso'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
 if(!S.hist.length)foto();cargarModulo();renderAll();pintaEstado();
 actualizar(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(S.ult||0)>2*6e4)actualizar(false)});

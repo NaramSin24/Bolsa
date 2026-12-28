@@ -44,9 +44,12 @@ jobs:
           SALIDA: ${{ github.workspace }}/pub/scan.json
           SENALES: ${{ runner.temp }}/senales.json
       # Si una de las partes falla, las otras se publican igual y la tarea sale en rojo
-      - name: Cuenta de Sistema (si hoy falla, mañana se pone al día)
+      - name: Cuenta de Sistema, con los permisos que ha dado el dueño (si hoy falla, mañana se pone al día)
         if: ${{ success() }}
         run: node scan/auto.js "$PUB" "$RUNNER_TEMP/senales.json"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DUENO: ${{ github.repository_owner }}
       - name: Tres Motores
         if: ${{ !cancelled() && steps.previo.outcome == 'success' }}
         run: node scan/motores.js "$PUB"
@@ -67,8 +70,18 @@ jobs:
         run: |
           titulo=$(node scan/avisos.js "$PUB" "$RUNNER_TEMP/aviso.md")
           [ -n "$titulo" ] || exit 0
-          # no repetir el aviso de un mismo cierre
-          gh issue list --state all --limit 30 --json title --jq '.[].title' | grep -qxF "$titulo" && exit 0
+          # un aviso por cierre; si el de hoy ya había salido sin pedir permiso y ahora hace falta, se pide en la misma página
+          base=${titulo%%:*}
+          gh issue list --state all --limit 30 --json number,title > "$RUNNER_TEMP/avisos.json"
+          n=$(jq -r --arg b "$base" '[.[] | select(.title | startswith($b))][0].number // empty' "$RUNNER_TEMP/avisos.json")
+          if [ -n "$n" ]; then
+            ya=$(jq -r --argjson n "$n" '.[] | select(.number == $n).title' "$RUNNER_TEMP/avisos.json")
+            if [ "$titulo" != "$base" ] && [ "$ya" != "$titulo" ]; then
+              gh issue edit "$n" --title "$titulo"
+              gh issue comment "$n" --body-file "$RUNNER_TEMP/aviso.md"
+            fi
+            exit 0
+          fi
           gh issue list --state open --limit 30 --json number,title --jq '.[] | select(.title|startswith("Avisos al cierre")) | .number' | xargs -r -n1 gh issue close
           gh issue create --title "$titulo" --body-file "$RUNNER_TEMP/aviso.md"
   reenviar:

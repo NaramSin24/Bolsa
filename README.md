@@ -7,9 +7,22 @@ Cada sistema tiene su propia cuenta de 10.000 € y la clasificación de Resulta
 Cada noche GitHub Actions analiza las acciones de EE. UU. y publica el resultado en la rama `datos`:
 
 - `scan.json`: las métricas para el buscador.
-- `sistema.json`: la cuenta de Sistema, que compra las rupturas de cada cierre en la apertura siguiente y las gestiona sin intervención.
+- `sistema.json`: la cuenta de Sistema. Propone comprar las rupturas de cada cierre en la apertura siguiente y no hace nada sin permiso.
 - `motores.json`: la cartera de Tres Motores, un método de selección de acciones del S&P 500.
 - `velas.json` y `dias.json`: velas de los valores más cercanos a sus máximos o mínimos y las diez últimas sesiones de todos, para no depender de los intermediarios de precios.
+
+## Permisos
+
+Sistema pregunta por correo antes de comprar o vender. Cada aviso es una incidencia de este repositorio y su dueño contesta al correo con «sí», «no» o los números de las operaciones («sí 1»):
+
+- Vale la última respuesta que llegue antes de abrir la bolsa. Sin respuesta, no se hace nada.
+- Una respuesta que no se entiende deja todo sin autorizar.
+- El permiso para comprar incluye el stop.
+- `permiso.yml` confirma cada respuesta y borra el original si trae firma o texto citado, porque la página es pública.
+
+Los módulos privados piden permiso dentro de la app. El dinero que Sistema y el módulo no tienen en acciones sigue a un fondo del S&P 500.
+
+## Datos
 
 Cotizaciones de Yahoo Finanzas. Cuentas de empresas: SEC. Gráficos con TradingView Lightweight Charts (licencia Apache 2.0, ver LICENSE-lightweight-charts.txt).
 

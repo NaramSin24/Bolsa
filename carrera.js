@@ -28,12 +28,12 @@ function deMercado(j,b){
 function participantes(j){
   const {d:d0,b}=S.carrera||(S.carrera=salida()),L=[],m=deMercado(j,b),ini=[m?m.sp[0][0]:b,CAP_SIS];
   for(const c of ctas()){
-    if(c==='auto'){if(!aut)continue;const p=pistaAuto(b),n=aut.pend.length;L.push({id:c,n:NCTA[c],h:[ini,...p],pos:aut.pos.length,ven:aut.ops.filter(o=>o.t==='v'&&o.f>b).map(o=>o.g),nota:n?`compra ${n} ${n>1?'valores':'valor'} al abrir`:''});continue}
+    if(c==='auto'){if(!aut)continue;const p=pistaAuto(b);L.push({id:c,n:NCTA[c],h:[ini,...p],pos:aut.pos.length,ven:aut.ops.filter(o=>o.t==='v'&&o.f>b).map(o=>o.g),nota:faltaAuto().length?'te pide permiso':aut.fondo?'todo en el fondo':''});continue}
     const K=cta(c),h=K.hist.filter(x=>x.d>=d0),movs=S.movs.filter(x=>de(x,c)&&x.t>=Date.parse(d0)),ven=movs.filter(x=>x.pl!=null).map(x=>x.pl);let pos=Object.keys(K.pos).length,p;
     if(c){p=[ini,...h.map(x=>[x.d,x.v])];p.push([hoyISO(),valorCta(c)]);const x=c==='metodo'&&cfdMod();if(x){pos+=Object.keys(x.pos).length;ven.push(...x.cerradas.filter(o=>o.sal>=Date.parse(d0)).map(o=>o.eur))}}
     else{ // tu cartera solo entra si has operado; no cuentan los ingresos ni las retiradas
       if(!pos&&!movs.some(x=>x.tipo==='compra'||x.tipo==='venta')||!h.length)continue;let idx=CAP_SIS,a=K.hist.filter(x=>x.d<d0).pop()||h[0];p=[ini,...h.map(x=>{idx*=(x.v-(x.dep-a.dep))/a.v;a=x;return[x.d,idx]})]}
-    L.push({id:c,n:NCTA[c],h:p,pos,ven})}
+    L.push({id:c,n:NCTA[c],h:p,pos,ven,nota:K.fondo?'todo en el fondo':''})}
   if(S.cortos&&!NCTA.metodo){const c=S.cortos,h=(c.hist||[]).filter(x=>x.d>=d0),v0=h.length?h[0].v:valorCfd(c);
     L.push({id:'cortos',n:'Cortos CFD',h:[ini,...h.map(x=>[x.d,CAP_SIS*x.v/v0]),[hoyISO(),CAP_SIS*valorCfd(c)/v0]],pos:Object.keys(c.pos||{}).length,ven:(c.cerradas||[]).filter(o=>o.sal>=Date.parse(d0)).map(o=>o.eur)})}
   if(m){const c=j.carteras&&j.carteras[cualMot()];L.push({id:'motores',n:'Motores'+(motCfg().freno?' con freno':''),h:m.mo,pos:c?c.pos.length:0,ven:c?c.ops.filter(o=>o.g!=null&&o.f>b).map(o=>o.g):[],nota:c?'':'compra al cierre del '+fMot(j.prox.para)});
@@ -46,7 +46,7 @@ async function pintaCarrera(){
   $('carLista').innerHTML=L.map(x=>{const g=(x.v/CAP_SIS-1)*100,gan=(x.ven||[]).filter(v=>v>0).length;
     const sub=x.ref?'referencia, con dividendos':[x.pos?x.pos+(x.pos>1?' posiciones':' posición'):x.nota||'en efectivo',x.ven.length?`${x.ven.length} cerrada${x.ven.length>1?'s':''}, ${Math.round(gan*100/x.ven.length)} % ganan`:''].filter(Boolean).join(' · ');
     return`<div class="it" data-ir="${x.id}"><div style="width:22px;text-align:center;font-weight:800;color:${COLOR[x.id]}">${x.ref?'–':puesto(x)}</div><div class="tx"><b>${esc(x.n)}</b><span>${esc(sub)}</span></div><div class="vl"><b>${eur(x.v,0)}</b><span class="${cls(Math.round(g*10))}">${pct(g,1)}</span></div></div>`}).join('');
-  $('carNota').innerHTML=`Desde el ${fDia(S.carrera.d+'T12:00:00')}, con 10.000 € cada uno, en euros y con las comisiones de Ajustes. Sistema, Motores y el S&P 500 se actualizan al cierre de cada sesión; estos dos últimos cobran los dividendos sin retención.`+(j&&j.mercado?'':' <span class="warn">No llegan los datos de Motores ni del S&P 500.</span>');
+  $('carNota').innerHTML=`Desde el ${fDia(S.carrera.d+'T12:00:00')}, con 10.000 € cada uno, en euros y con las comisiones de Ajustes. Sistema, Motores y el S&P 500 se actualizan al cierre de cada sesión; estos dos últimos cobran los dividendos sin retención. El dinero sin invertir de Sistema${NCTA.metodo?' y Método':''} está en un fondo del S&P 500.`+(j&&j.mercado?'':' <span class="warn">No llegan los datos de Motores ni del S&P 500.</span>');
   if(carC){carC.remove();carC=null}$('carGraf').style.display='none';$('carLey').innerHTML='';
   if(!L.some(x=>x.h.length>2)||!L.some(x=>x.h.some(p=>Math.abs(p[1]-CAP_SIS)>=1))){$('carLey').textContent='El gráfico aparecerá tras la primera sesión.';return}
   $('carGraf').style.display='block';$('carGraf').innerHTML='';
@@ -58,4 +58,4 @@ $('carReset').onclick=()=>{if(!confirm('¿Empezar de cero? Todos los sistemas vu
   S.cuentas={};S.ordenes=S.ordenes.filter(o=>!o.cta);S.movs=S.movs.filter(m=>!m.cta);for(const k of Object.keys(S.eventos))if(/^\w{2,}:[sd]:/.test(k))delete S.eventos[k];
   if(S.sis)Object.assign(S.sis,{pos:{},cerradas:[]});const x=cfdMod();if(S.priv)S.priv.largos={};if(x)Object.assign(x,{pos:{},cerradas:[],caja:x.ini});
   if(S.cortos)Object.assign(S.cortos,{pos:{},cerradas:[],caja:CORTO0.capital,hist:[]});
-  S.carrera=salida();foto();save();renderAll();toast('Todos empiezan hoy con 10.000 €')};
+  S.carrera=salida();ponFondo();foto();save();renderAll();toast('Todos empiezan hoy con 10.000 €')};

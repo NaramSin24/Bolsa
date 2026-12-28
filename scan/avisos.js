@@ -1,28 +1,34 @@
-/* Redacta el aviso por correo: lo que hace la cuenta de Sistema, lo que está a punto de romper y, a fin de mes, la revisión de Tres Motores.
+/* Redacta el aviso por correo: lo que la cuenta de Sistema pide permiso para hacer, cómo va, lo que está a punto de romper y, a fin de mes, la revisión de Tres Motores.
    Sin novedades no escribe nada.
    node scan/avisos.js <carpeta de datos> <archivo de salida>  → imprime el título */
 const fs=require('fs'),path=require('path');
-const {filtrosSistema,filtrar}=require('../buscador.js'),{sigue}=require('./motores.js');
+const {filtrosSistema,filtrar}=require('../buscador.js'),PERM=require('../permiso.js');
 const CERCA=3,MAX=10; // «a punto de romper»: a un 3 % o menos del pivote
 const n=(v,d=2)=>v.toFixed(d).replace('.',',').replace('-','−');
 const larga=f=>new Date(f+'T12:00:00Z').toLocaleDateString('es-ES',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).replace(',','');
-/* Operaciones de la cuenta automática en el último cierre y órdenes para la próxima apertura */
+const mil=v=>Math.round(v).toLocaleString('es-ES',{useGrouping:'always'}),acc=q=>n(q,q%1?2:0)+(q===1?' acción':' acciones'),sig=v=>(v>0?'+':'')+n(v,1)+' %';
+/* Lo que Sistema quiere hacer en la próxima apertura, numerado para contestar */
+function avisoPermiso(a){
+  if(!a.prop)return'';const L=a.prop.lista,cuando=PERM.cuando(Date.parse(a.prop.lim)),k=L.length;
+  const que=x=>x.t==='c'?`Comprar **${x.s}** (${x.n}): ${acc(x.q)}, unos ${mil(x.e)} €. Con el stop en ${n(x.st)} $; si salta, perderías unos ${mil(x.rg)} €.${x.dep?' Solo cabe si autorizas también una venta.':''}`
+    :`Vender **${x.s}** (${x.n}): ${acc(x.q)}, unos ${mil(x.e)} €. ${x.m==='cierre semanal bajo MM50'?'Ha cerrado la semana por debajo de su media de 50 sesiones':x.m}. La operación va ${sig(x.pc)}.`;
+  return`\n## Sistema te pide permiso\n\n${L.map((x,i)=>`${i+1}. ${que(x)}`).join('\n')}\n\nContesta a este correo **antes del ${cuando}**, la hora a la que abre la bolsa:\n\n- **sí**${k>1?': '+(k===2?'las dos':'todas'):''}\n- **no**${k>1?': ninguna':''}\n${k>1?`- **sí ${k}**: solo la ${k}\n`:''}\n`+
+    `Si no contestas, no se hace nada.${L.some(x=>x.t==='c')?' El permiso para comprar incluye el stop: si el precio cae hasta él, vende sin preguntarte. Si abre a más de un 5 % por encima del punto de ruptura, no compra.':''}\n\nEscribe solo eso, sin firma: GitHub publica las respuestas.\n`}
+/* Cómo va la cuenta y qué ha pasado en la última sesión */
 function avisoCuenta(a){
-  const hoy=t=>a.ops.filter(o=>o.f===a.fecha&&o.t===t),c=hoy('c'),v=hoy('v'),sale=a.pos.filter(p=>p.salir),u=a.curva[a.curva.length-1][1],g=(u/1e4-1)*100,acc=q=>n(q,q%1?2:0)+(q===1?' acción':' acciones');
-  if(!c.length&&!v.length&&!sale.length&&!a.pend.length)return'';
-  let t=`\n## Cuenta de Sistema\n\nVa en ${Math.round(u).toLocaleString('es-ES',{useGrouping:'always'})} € (${g>=0?'+':''}${n(g,1)} %), ${a.pos.length?'con '+a.pos.length+(a.pos.length>1?' posiciones':' posición'):'sin posiciones'}. Dinero ficticio.\n`;
-  const L=(tit,x)=>{if(x.length)t+=`\n**${tit}**\n\n`+x.join('\n')+'\n'},ap='el '+larga(sigue(a.fecha))+' al abrir';
-  L('Compra '+ap,a.pend.map(o=>`- **${o.s}** ${o.n}: ${acc(o.q)}, stop ${n(o.st)} $`));
-  L('Vende '+ap,sale.map(p=>`- **${p.s}** ${p.n}: ${p.salir}`));
-  L('Ha comprado hoy',c.map(o=>`- **${o.s}** ${o.n}: ${acc(o.q)} a ${n(o.p)} $, stop ${n(o.st)} $`));
-  L('Ha vendido hoy',v.map(o=>`- **${o.s}** ${o.n}: ${o.pc>0?'+':''}${n(o.pc,1)} % (${o.m})`));
-  return t}
+  const hoy=t=>a.ops.filter(o=>o.f===a.fecha&&o.t===t),c=hoy('c'),v=hoy('v'),mal=a.fallidas||[],u=a.curva[a.curva.length-1][1];
+  if(!c.length&&!v.length&&!mal.length&&!a.prop)return'';
+  const t=(tit,x)=>x.length?`\n**${tit}**\n\n`+x.join('\n')+'\n':'',nom=s=>[...a.pos,...a.ops.slice().reverse()].find(x=>x.s===s);
+  return avisoPermiso(a)+`\n## Cuenta de Sistema\n\nVa en ${mil(u)} € (${sig((u/1e4-1)*100)}), con ${a.pos.length?a.pos.length+(a.pos.length>1?' posiciones':' posición')+' y ':''}${mil(a.efe)} € en el fondo del S&P 500. Dinero ficticio.\n`+
+    t('Ha comprado hoy',c.map(o=>`- **${o.s}** ${o.n}: ${acc(o.q)} a ${n(o.p)} $, stop ${n(o.st)} $`))+
+    t('Ha vendido hoy',v.map(o=>`- **${o.s}** ${o.n}: ${sig(o.pc)} (${o.m})`))+
+    t('No se ha hecho',mal.map(([s,r,k])=>`- ${k==='v'?'Vender':'Comprar'} **${s}**${nom(s)?' '+nom(s).n:''}: ${r}`))}
 /* Candidatas para quien prefiera elegir a mano: cumplen también los años de beneficio creciente */
 function avisoSistema(j){
   const filas=j.filas.map(x=>Object.fromEntries(j.campos.map((c,i)=>[c,x[i]]))),cfg=Object.assign(filtrosSistema(),{roic:'',bajo:CERCA}); // los avisos no exigen ROIC
   const cerca=filtrar(filas.filter(f=>!f.rompe),cfg).ok;if(!cerca.length)return'';
   let t='';
-  if(cerca.length)t+='\n## A punto de romper\n\nSi rompen con volumen, Sistema las compra solo mientras tenga hueco. Si prefieres elegir tú, añádelas a tu lista y pulsa Vigilar.\n\n'+cerca.slice(0,MAX).map(f=>`- **${f.s}** cierre ${n(f.p)} $ · a ${n(-f.dpiv,1)} % del pivote ${n(f.piv)} · stop ${n(f.stop)}`).join('\n')+'\n';
+  if(cerca.length)t+='\n## A punto de romper\n\nSi rompen con volumen y queda hueco, Sistema te pedirá permiso para comprarlas.\n\n'+cerca.slice(0,MAX).map(f=>`- **${f.s}** cierre ${n(f.p)} $ · a ${n(-f.dpiv,1)} % del pivote ${n(f.piv)} · stop ${n(f.stop)}`).join('\n')+'\n';
   return t}
 const NM={T:'Tendencia',C:'Calidad',A:'Accionista'};
 /* Solo la noche en que se hace la revisión */
@@ -40,7 +46,7 @@ function avisoMotores(j){
 function aviso(scan,mot,dueno,cta){
   const fecha=[scan,mot,cta].map(x=>x&&x.fecha).filter(Boolean).sort().pop(),de=(x,fn)=>x&&x.fecha===fecha?fn(x):'',t=de(cta,avisoCuenta)+de(scan,avisoSistema)+de(mot,avisoMotores);
   if(!t)return null;const m=scan&&scan.fecha===fecha?(scan.alcista?'Mercado **alcista**.':'Mercado **defensivo**: Sistema no abre posiciones.')+'\n':'';
-  return{titulo:'Avisos al cierre del '+fecha,texto:(dueno?'@'+dueno+'\n\n':'')+(m+t).trimStart()+'\nNo es asesoramiento.\n'}}
+  return{titulo:PERM.TITULO+fecha+(cta&&cta.fecha===fecha&&cta.prop?': falta tu permiso':''),texto:(dueno?'@'+dueno+'\n\n':'')+(t+(m?'\n'+m:'')).trimStart()+'\nMétodo no pregunta por correo, sino en la app. No es asesoramiento.\n'}}
 if(require.main===module){const [dir,sal]=process.argv.slice(2),lee=f=>{try{return JSON.parse(fs.readFileSync(path.join(dir,f),'utf8'))}catch(e){return null}},a=aviso(lee('scan.json'),lee('motores.json'),process.env.DUENO,lee('sistema.json'));
   if(a){fs.writeFileSync(sal,a.texto);process.stdout.write(a.titulo)}}
 module.exports={aviso};

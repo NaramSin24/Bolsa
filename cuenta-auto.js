@@ -1,11 +1,11 @@
-/* Cuenta de Sistema. La lleva GitHub cada noche (scan/auto.js → sistema.json); aquí se lee y se enseña como una cuenta más, de solo lectura */
+/* Cuenta de Sistema. La lleva GitHub cada noche (scan/auto.js → sistema.json), con los permisos que das por correo; aquí se lee y se enseña como una cuenta más, de solo lectura */
 const AUTO_URL='https://raw.githubusercontent.com/NaramSin24/Bolsa/datos/sistema.json',AUTO_KEY='bolsa_sistema';
 let aut=null,autT=0,autK=null,autM=[];
 const cuentaAuto=()=>autK||(autK={cash:CAP_SIS,depositos:CAP_SIS,pos:{},hist:[],inicio:Date.now(),fija:true,dia:0});
 /* Pasa el archivo a la forma de las demás cuentas. Las posiciones llevan .r (dólares por euro) y valen lo del último cierre */
 function leeAuto(j){
   const t=f=>Date.parse(f+'T15:00:00Z'),C=j.curva,u=C[C.length-1],a=C[C.length-2];aut=j;
-  autK={cash:j.efe,depositos:CAP_SIS,pos:{},hist:C.map(([d,v])=>({d,v,dep:CAP_SIS})),inicio:t(C[0][0]),fija:true,dia:a?u[1]-a[1]:0};
+  autK={cash:j.efe,depositos:CAP_SIS,pos:{},hist:C.map(([d,v])=>({d,v,dep:CAP_SIS})),inicio:t(C[0][0]),fija:true,dia:a?u[1]-a[1]:0,fondo:j.fondo||null};
   for(const p of j.pos)autK.pos[p.s]={sym:p.s,nombre:p.n,mon:'USD',desde:t(p.f),ult:p.u,r:j.eur,stop:p.stop,lotes:[{met:'sistema',q:p.q,p:p.px,eur:p.eur,t:t(p.f)}]};
   autM=j.ops.map((o,i)=>{const b={id:'a'+i,cta:'auto',t:t(o.f),sym:o.s,nombre:o.n,mon:'USD',q:o.q,p:o.p,r:j.eur,eur:o.e,itf:0};
     if(o.t==='d')return Object.assign(b,{tipo:'div',bruto:+(o.e/0.81).toFixed(2),nota:'Dividendo neto (retención 19 %)'});
@@ -25,12 +25,11 @@ function pistaAuto(b){
 function pintaAuto(){
   const kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`,j=aut;
   if(!j){$('gCta').innerHTML='<h2>Cuenta de Sistema</h2><p class="mut small" style="margin:8px 0 0">Todavía no llegan los datos. Prueba en un rato.</p>';return}
-  const v=valorCta('auto'),g=(v/CAP_SIS-1)*100,viejo=Date.now()-Date.parse(j.fecha)>5*864e5,sale=j.pos.filter(p=>p.salir),ult=(j.sen||[])[(j.sen||[]).length-1],dl=(x,m)=>money(x,'USD');
-  const linea=(s,x)=>`<div class="kv"><span><b style="color:var(--tx)">${esc(s)}</b></span><b>${x}</b></div>`;
+  const v=valorCta('auto'),g=(v/CAP_SIS-1)*100,viejo=Date.now()-Date.parse(j.fecha)>5*864e5,ult=(j.sen||[])[(j.sen||[]).length-1],caja=cajaAuto();
   $('gCta').innerHTML=`<div class="between"><h2>Cuenta de Sistema</h2><span class="mut small">cierre del ${fNum(j.fecha)}</span></div>
-    <p class="mut small" style="margin:6px 0 8px">Elige y opera solo cada noche. Compra al abrir lo que rompió con volumen en el cierre anterior y vende por stop o si acaba la semana por debajo de su media de 50 sesiones.</p>
-    ${kv('Valor',eur(v))+kv('Resultado',`<span class="${cls(Math.round(g*100))}">${pct(g)}</span>`)+kv('Efectivo disponible',eur(j.efe))}${viejo?'<div class="aviso">Los datos tienen varios días: revisa en GitHub la tarea «Buscador».</div>':''}`+
-    (j.pend.length?'<h3 class="mt">Compra al abrir la próxima sesión</h3>'+j.pend.map(o=>linea(o.s,`${qf(o.q)} acc. · stop ${dl(o.st)}`)).join(''):'')+
-    (sale.length?'<h3 class="mt">Vende al abrir la próxima sesión</h3>'+sale.map(p=>linea(p.s,`${qf(p.q)} acc. · ${esc(p.salir)}`)).join(''):'')+
+    <p class="mut small" style="margin:6px 0 8px">Cada noche busca lo que ha roto con volumen y te pide permiso por correo para comprarlo al abrir. También para vender, si una acción acaba la semana por debajo de su media de 50 sesiones. El stop de cada compra ya va autorizado con ella.</p>
+    ${kv('Valor',eur(v))+kv('Resultado',`<span class="${cls(Math.round(g*100))}">${pct(g)}</span>`)+(j.fondo?kv('En el fondo del S&P 500',eur(j.efe))+kv('Ganancia del fondo, menos comisiones',`<span class="${cls(j.fondo.g-j.fondo.c)}">${eur(j.fondo.g-j.fondo.c)}</span>`):kv('Efectivo disponible',eur(j.efe)))}${viejo?'<div class="aviso">Los datos tienen varios días: revisa en GitHub la tarea «Buscador».</div>':''}`+
+    (caja?'<h3 class="mt">Próxima apertura</h3>'+caja:'')+
     (j.pos.length?'<h3 class="mt">Posiciones</h3>'+filasPos('auto'):'<p class="mut small" style="margin:10px 0 0">Sin posiciones todavía.</p>')+
-    (ult?`<p class="mut small" style="margin:10px 0 0">${ult.sen.length?'Señales del último cierre: '+ult.sen.map(([s,r])=>`${esc(s)} (${r?esc(r):'compra'})`).join(', ')+'.':'En el último cierre no rompió ninguna acción que cumpla los filtros.'}</p>`:'')}
+    (ult?`<p class="mut small" style="margin:10px 0 0">${ult.sen.length?'Señales del último cierre: '+ult.sen.map(([s,r])=>`${esc(s)} (${r?esc(r):'pide permiso'})`).join(', ')+'.':'En el último cierre no rompió ninguna acción que cumpla los filtros.'}</p>`:'')+
+    ((j.fallidas||[]).length?`<p class="mut small" style="margin:6px 0 0">No se ha hecho: ${j.fallidas.map(([s,r,t])=>`${t==='v'?'vender':'comprar'} ${esc(s)} (${esc(r)})`).join(', ')}.</p>`:'')}
