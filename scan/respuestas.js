@@ -26,7 +26,9 @@ async function main(n,prueba){
   const inc=await gh('/issues/'+n),f=(inc.title.match(/^Avisos al cierre del (\d{4}-\d\d-\d\d)/)||[])[1];if(!f||inc.user.login!==PERM.ROBOT){console.log('No es un aviso');return null}
   const E=await gh('/contents/sistema.json?ref=datos',{accept:'application/vnd.github.raw+json'}),coms=await delAviso(n),dueno=process.env.DUENO,hay=E.prop&&E.prop.f===f,prop=hay?E.prop:{lim:0,lista:[]};
   const caduca=!hay&&E.fecha>f&&/falta tu permiso$/.test(inc.title),nuevas=PERM.respuestas(prop,coms,dueno).filter(x=>!x.hecha),d=PERM.decide(prop,coms,dueno);
-  const texto=!nuevas.length?null:hay?(nuevas.every(x=>x.e&&!Object.keys(x.e).length)?null:confirma(prop,d)):caduca?'Este aviso ya ha caducado: hay uno más reciente o la sesión ya se ha cerrado. No se ha cambiado nada.':null;
+  // a un aviso sin propuestas también se puede contestar «sí», para probar que el correo llega
+  const dice=x=>(PERM.entiende(PERM.texto(coms.find(c=>c.id===x.id).body),[{t:'c',s:'',n:''}])||{})[1];
+  const texto=!nuevas.length?null:hay?(nuevas.every(x=>x.e&&!Object.keys(x.e).length)?null:confirma(prop,d)):caduca?'Este aviso ya ha caducado: hay uno más reciente o la sesión ya se ha cerrado. No se ha cambiado nada.':nuevas.some(dice)?'He recibido tu respuesta. Este aviso no pide permiso para nada, así que no cambia nada.':null;
   if(prueba){console.log(texto?'Contestaría:\n'+texto:'Nada que contestar ('+coms.length+' comentarios)');return texto}
   if(texto)await gh(`/issues/${n}/comments`,{method:'POST',body:{body:texto+'\n'+nuevas.map(x=>PERM.marca({id:x.id,t:x.t,e:x.e})).join('')}});
   // la página es pública: fuera las firmas y los correos citados que GitHub haya copiado
