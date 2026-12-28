@@ -132,6 +132,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
     <div class="chips" id="cChips" style="margin-bottom:10px"></div>
     <div class="card" id="hero"></div>
     <div class="card" id="posCard"></div>
+    <div class="card" id="riesgoCard" style="display:none"></div>
     <div class="card" id="cortoCard" style="display:none"></div>
   </section>
 
@@ -141,7 +142,11 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
       <input id="busca" type="search" placeholder="Buscar acción, ETF, índice… (Apple, SAN.MC, IWDA)" autocomplete="off" autocapitalize="off">
       <div id="resList"></div>
     </div>
-    <div class="card mt"><div class="between"><h2>Seguimiento</h2><span class="mut small">Toca para ver el gráfico</span></div><div id="watch"></div></div>
+    <div class="card mt"><div class="between"><h2>Mapa de calor</h2><span class="mut small">hoy · ● en cartera</span></div><div id="calor"></div></div>
+    <div class="card"><h2>Comparador</h2><p class="mut small" style="margin:4px 0 8px">Elige hasta 3 valores. Todos parten de 0 % en la misma fecha.</p>
+      <div class="chips" id="cmpSyms"></div><div class="chips" id="cmpRan" style="margin-top:6px"></div>
+      <div id="cmpChart" style="margin-top:8px"></div><div class="small" id="cmpLey" style="margin-top:6px"></div></div>
+    <div class="card"><div class="between"><h2>Seguimiento</h2><span class="mut small">Toca para ver el gráfico</span></div><div id="watch"></div></div>
     <div class="card"><h2>Índices</h2><div id="indices"></div></div>
     <div class="card"><div class="between"><h2>Alertas de precio</h2></div><div id="alertas"></div>
       <p class="mut small" style="margin:8px 0 0">Se comprueban cada vez que abres o actualizas la app (no llegan con la app cerrada).</p></div>
@@ -400,7 +405,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <script src="metodos.js"></script>
 <script src="sistema.js"></script>
 <script>
-const APP_VER='12 · 28 dic 2026';
+const APP_VER='13 · 28 dic 2026';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
@@ -1024,10 +1029,11 @@ $('bAct').onclick=()=>actualizar(true);
 <script src="vista-motores.js"></script>
 <script src="carrera.js"></script>
 <script src="modulo.js"></script>
+<script src="extras.js"></script>
 <script>
 /* ================= Arranque ================= */
 load();
-{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('Cada sistema tiene ya su dinero. Míralos en Resultados'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
+{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('Nuevo: riesgo abierto en Cartera; mapa de calor y comparador en Mercado'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
 if(!S.hist.length)foto();cargarModulo();renderAll();pintaEstado();
 actualizar(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(S.ult||0)>2*6e4)actualizar(false)});
