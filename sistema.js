@@ -35,7 +35,7 @@ function probarSistema(valores,regimen,o){
   const c=o.cfg,slip=o.slip/100;let caja=o.capital,pico=o.capital,dd=0;const pos=new Map(),ops=[],bloqueo=new Map();
   for(const v of valores){v.idx=new Map(v.bs.map((b,i)=>[dia(b),i]));v.ultimo=0}
   const dias=[...new Set(valores.flatMap(v=>v.bs.map(dia)))].sort((a,b)=>a-b).filter(d=>d>=o.desde);
-  const gasto=(v,q,px)=>{const eur=q*px/v.porEuro;return o.comision(eur)+eur*(v.fx+v.itf)};
+  const gasto=(v,q,px)=>{const eur=q*px/v.porEuro;return o.comision(eur,v.sym,q,v.porEuro)+eur*(v.fx+v.itf)};
   const vender=(v,p,px,d,motivo)=>{const neto=p.q*px/v.porEuro-gasto(v,p.q,px);caja+=neto;const pl=neto-p.coste;
     ops.push({sym:v.sym,ent:p.dia,sal:d,pl,r:pl/p.riesgo,pct:pl*100/p.coste,motivo});pos.delete(v.sym);bloqueo.set(v.sym,Math.floor((d+3)/7))};
   let ayer=null,alcista=false;

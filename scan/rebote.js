@@ -1,10 +1,10 @@
 /* Rebote: compra acciones muy fuertes justo después de una caída brusca y las vende en cuanto rebotan. Opera solo, sin pedir permiso.
-   La lista sale con cada cierre y todo se hace en la apertura siguiente. Son 10.000 € ficticios en una cuenta en dólares, con las comisiones que trae la app;
+   La lista sale con cada cierre y todo se hace en la apertura siguiente. Son 10.000 € ficticios en una cuenta en dólares, con las comisiones de Interactive Brokers (costes.js);
    lo que no está en acciones va a un fondo del S&P 500 mientras el índice cierre sobre su media de 200.
    Lo ejecuta GitHub Actions cada noche: node scan/rebote.js <carpeta de datos> <listas.json> (las listas las prepara escanear.js) */
-const fs=require('fs'),path=require('path');
+const fs=require('fs'),path=require('path'),IB=require('../costes.js');
 const REB0={huecos:7,universo:1000,precio:5,fuerza:90,rsi:10,caida:2.5,noticia:8,volumen:3,salida:50,plazo:10,ajuste:15,minimo:2,parada:200,tope:45};
-const CAP=10000,CAMBIO=0.0025,SLIP=0.0005,RET=0.19,GASTOF=0.0027,SIN=5; // cambio a dólares (una vez), deslizamiento, retención de dividendos, gastos del fondo al año y sesiones sin cotizar antes de darla por perdida
+const CAP=10000,CAMBIO=IB.cambio,SLIP=0.0005,RET=0.19,GASTOF=0.0027,SIN=5; // cambio a dólares (una vez), deslizamiento, retención de dividendos, gastos del fondo al año y sesiones sin cotizar antes de darla por perdida
 const FUERA=/\bL\.?P\.?(?![a-z])/i; // a las «L.P.» les retienen un 10 % de la venta
 const EXTRA=[{s:'ITUB',n:'Itaú Unibanco'},{s:'PBR-A',n:'Petrobras preferente'},{s:'MOG-A',n:'Moog Inc.'}]; // están entre las más negociadas y el buscador no las trae
 
@@ -38,22 +38,20 @@ function lista(filas,c=REB0){
 /* ---------- La cuenta, en dólares ---------- */
 const r1=v=>+v.toFixed(1),r2=v=>+v.toFixed(2),r4=v=>+v.toFixed(4);
 const iso=n=>new Date(n*864e5).toISOString().slice(0,10),nd=f=>Math.round(Date.parse(f)/864e5),dia=b=>Math.floor((b.t+(b.gmt||0))/86400);
-/* v en dólares, eur: dólares por euro. Las mismas comisiones que los demás sistemas, sin cambio de divisa */
-const COSTE={accion:(v,eur)=>eur*(1+v/eur*0.0005),fondo:(v,eur)=>eur*(1+v/eur*0.001),
-  ibAccion:(v,q)=>Math.min(Math.max(0.35,0.0035*q),0.01*v),ibFondo:v=>Math.max(1.7,0.0005*v)}; // y las de Interactive Brokers por niveles, para comparar
-const nueva=()=>({v:1,ini:null,fecha:null,eur:null,eur0:null,efe:0,fondo:0,ref:1,pos:[],plan:null,parado:null,ops:[],curva:[],lista:[],mal:[],est:{n:0,g:0,pc:0,pg:0,pp:0,max:0,caida:0,ord:0,com:0,ib:0}});
+const COSTE={accion:IB.eeuu,fondo:IB.fondoUSD}; // en dólares: accion(importe, acciones) y fondo(importe)
+const nueva=()=>({v:2,ini:null,fecha:null,eur:null,eur0:null,efe:0,fondo:0,ref:1,pos:[],plan:null,parado:null,ops:[],curva:[],lista:[],mal:[],est:{n:0,g:0,pc:0,pg:0,pp:0,max:0,caida:0,ord:0,com:0}});
 const enAcciones=E=>E.pos.reduce((s,p)=>s+p.q*p.u,0),valor=E=>E.efe+E.fondo+enAcciones(E);
-function paga(E,k,ib,eur){E.efe-=k;E.est.ord++;E.est.com+=k/eur;E.est.ib+=k-ib}
+function paga(E,k,eur){E.efe-=k;E.est.ord++;E.est.com+=k/eur}
 function vende(E,p,px,f,eur,m,K){
-  px*=1-SLIP;const v=p.q*px;E.efe+=v;paga(E,K.accion(v,eur),K.ibAccion(v,p.q),eur);E.pos=E.pos.filter(x=>x!==p);
+  px*=1-SLIP;const v=p.q*px;E.efe+=v;paga(E,K.accion(v,p.q),eur);E.pos=E.pos.filter(x=>x!==p);
   const pc=((v+p.div)/(p.q*p.px)-1)*100,s=E.est;s.n++;s.pc+=pc;if(pc>0){s.g++;s.pg+=pc}else s.pp+=pc;
   E.ops.push({f,t:'v',s:p.s,n:p.n,q:r4(p.q),p:r4(px),v:r2(v),m,ent:p.f,ses:p.ses,pc:r1(pc)})}
 /* Lo que hay que meter (+) o sacar (−) del fondo. Le toca la cuenta menos las acciones que quedan y las compras (h); solo se toca si falta efectivo, si se desvía más de un 15 % o si el índice cruza su media */
-function mueveFondo(E,V,inv,h,sobre,eur,c,K){
+function mueveFondo(E,V,inv,h,sobre,c,K){
   if(!sobre)return-E.fondo;const quiero=Math.max(0,V-inv-h),falta=h-E.efe,tengo=E.fondo;
-  if(falta>1)return-Math.min(tengo,Math.max(falta+K.fondo(falta+K.fondo(falta,eur),eur),tengo-quiero));
+  if(falta>1)return-Math.min(tengo,Math.max(falta+K.fondo(falta+K.fondo(falta)),tengo-quiero));
   if(Math.abs(quiero-tengo)<=c.ajuste/100*V)return 0;if(quiero<tengo)return quiero-tengo;
-  const m=Math.min(quiero-tengo,-falta);return Math.max(0,Math.min(m,-falta-K.fondo(m,eur)))}
+  const m=Math.min(quiero-tengo,-falta);return Math.max(0,Math.min(m,-falta-K.fondo(m)))}
 /* Una sesión d (número de día). velas(s) → {bs,i}: velas hasta d e índice de la de d; null si ese día no cotizó. eur: dólares por euro. div(s): dividendo por acción con esa fecha.
    sen: la lista del cierre de d. sobre: S&P 500 sobre su media de 200 al cierre. sp: fondo, {a: cierre anterior, o: apertura, c: cierre, div: dividendo} */
 function sesion(E,d,velas,eur,div,sen,sobre,sp,c=REB0,K=COSTE){
@@ -70,12 +68,12 @@ function sesion(E,d,velas,eur,div,sen,sobre,sp,c=REB0,K=COSTE){
   const inv=enAcciones(E);let libres=c.huecos-E.pos.length,h=0;const van=[];
   for(const o of P.compra){const x=velas(o.s);if(libres<1){E.mal.push([o.s,'no quedó hueco','c']);continue}libres--;
     if(!x){E.mal.push([o.s,'no cotizó','c']);continue} // el hueco espera a la lista siguiente
-    const px=x.bs[x.i].o*(1+SLIP),v=o.q*px,k=K.accion(v,eur);van.push({o,px,v,k});h+=v+k}
-  if(E.plan){const m=mueveFondo(E,V,inv,h,P.sobre,eur,c,K);
-    if(Math.abs(m)>1){E.fondo+=m;E.efe-=m;paga(E,K.fondo(Math.abs(m),eur),K.ibFondo(Math.abs(m)),eur);E.ops.push({f,t:'f',v:r2(m)})}}
-  for(let {o,px,v,k} of van){let q=o.q;if(v+k>E.efe+0.01){q=Math.floor((E.efe-K.accion(0,eur))/(px*1.0005));v=q*px;k=K.accion(v,eur); // abrió más cara y no llega el dinero: las que quepan
+    const px=x.bs[x.i].o*(1+SLIP),v=o.q*px,k=K.accion(v,o.q);van.push({o,px,v,k});h+=v+k}
+  if(E.plan){const m=mueveFondo(E,V,inv,h,P.sobre,c,K);
+    if(Math.abs(m)>1){E.fondo+=m;E.efe-=m;paga(E,K.fondo(Math.abs(m)),eur);E.ops.push({f,t:'f',v:r2(m)})}}
+  for(let {o,px,v,k} of van){let q=o.q;if(v+k>E.efe+0.01){q=Math.floor(E.efe/px);while(q>0&&q*px+K.accion(q*px,q)>E.efe)q--;v=q*px;k=K.accion(v,q); // abrió más cara y no llega el dinero: las que quepan
       if(!(v>=c.minimo/100*V)){E.mal.push([o.s,'no llegó el dinero','c']);continue}}
-    E.efe-=v;paga(E,k,K.ibAccion(v,q),eur);E.pos.push({s:o.s,n:o.n,q,px,f,ses:0,u:px,uf:null,div:0,rsi:null,salir:null});E.ops.push({f,t:'c',s:o.s,n:o.n,q:r4(q),p:r4(px),v:r2(v)})}
+    E.efe-=v;paga(E,k,eur);E.pos.push({s:o.s,n:o.n,q,px,f,ses:0,u:px,uf:null,div:0,rsi:null,salir:null});E.ops.push({f,t:'c',s:o.s,n:o.n,q:r4(q),p:r4(px),v:r2(v)})}
   // cierre: valorar y decidir las ventas
   if(E.fondo)E.fondo*=sp.c/sp.o;
   for(const p of[...E.pos]){const x=velas(p.s);p.ses++;
@@ -90,17 +88,21 @@ function sesion(E,d,velas,eur,div,sen,sobre,sp,c=REB0,K=COSTE){
   E.lista=sen.map(x=>{let r='';const pone=()=>{
       if(tiene.has(x.s))return'ya la tiene';if(E.parado)return'está parado';if(hueco<1)return'sin hueco';
       const w=Math.min(W/c.huecos,W-q0-g);if(w<c.minimo/100*W)return'sin dinero';
-      let q=Math.floor(w/x.p);if(q*x.p+K.accion(q*x.p,eur)>W-q0-g)q--; // la última compra usa lo que quede
+      let q=Math.floor(w/x.p);if(q*x.p+K.accion(q*x.p,q)>W-q0-g)q--; // la última compra usa lo que quede
       if(q<=0)return'una acción cuesta más que el hueco';
-      compra.push({s:x.s,n:x.n,q,p:x.p,v:r2(q*x.p)});hueco--;g+=q*x.p+K.accion(q*x.p,eur);return''};r=pone();return{...x,e:r}});
+      compra.push({s:x.s,n:x.n,q,p:x.p,v:r2(q*x.p)});hueco--;g+=q*x.p+K.accion(q*x.p,q);return''};r=pone();return{...x,e:r}});
   E.plan={para:null,sobre,vende:salen.map(p=>({s:p.s,m:p.salir})),compra};
-  const caja=E.efe+salen.reduce((a,p)=>a+p.q*p.u,0);E.plan.fondo=r2(mueveFondo({efe:caja,fondo:E.fondo},W,q0,g,sobre,eur,c,K));
+  const caja=E.efe+salen.reduce((a,p)=>a+p.q*p.u,0);E.plan.fondo=r2(mueveFondo({efe:caja,fondo:E.fondo},W,q0,g,sobre,c,K));
   return E}
 
 /* ---------- Tarea nocturna ---------- */
+/* La noche del estreno pagó un 0,25 % de cambio de divisa. Si aún no ha hecho nada, rehace la salida con las comisiones de Interactive Brokers */
+function estrena(E){E.v=2;delete E.est.ib;if(E.ops.length)return;const W=CAP*E.eur0*(1-CAMBIO);
+  Object.assign(E,{efe:r4(W),curva:[[E.ini,r2(W/E.eur0),r2(W),CAP]]});E.est.max=r4(W);E.plan.fondo=r2(mueveFondo(E,W,0,0,E.plan.sobre,REB0,COSTE))}
 async function main(dir,fSen,trae){
   const A=require('./auto.js'),{sigue}=require('./motores.js'),S=require('../sistema.js');trae=trae||A.historia;
   const ruta=path.join(dir,'rebote.json'),E=fs.existsSync(ruta)?JSON.parse(fs.readFileSync(ruta,'utf8')):nueva(); // si está pero no se puede leer, se para: no hay que perder la cuenta
+  if(E.v===1){estrena(E);fs.writeFileSync(ruta,JSON.stringify(E))}
   const dias=JSON.parse(fs.readFileSync(fSen,'utf8')).filter(x=>!E.fecha||iso(x.d)>E.fecha).sort((a,b)=>a.d-b.d);
   if(!dias.length){console.log('Rebote: ninguna sesión nueva; va por la del',E.fecha);return E}
   const eu=await trae('EURUSD=X',true),sp=await trae('SPY'),ix=await trae('^GSPC'),H=new Map();if(!eu||!sp||!ix)throw new Error('No llegan el S&P 500 o el cambio del euro');

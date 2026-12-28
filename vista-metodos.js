@@ -40,7 +40,7 @@ async function lanzarPrueba(){
       const porEuro=tc*factorSub(mon),fx=divisaReal(mon)!=='EUR'?num(S.cfg.fx)/100:0,itf=S.cfg.itf&&/\.MC$/.test(sym)?0.001:0;
       const desde=d.bs.findIndex(b=>b.t>=desdeT);
       const res=probar(d.bs,m,{capital:S.cfg.capital*porEuro,slip:num(S.cfg.slip),frac:S.cfg.frac,desde:Math.max(0,desde-1),
-        coste:v=>comision(v/porEuro)*porEuro+v*(fx+itf)});/* ITF: 0,2 % solo al comprar, repartido entre compra y venta */
+        coste:v=>comision(v/porEuro,sym,undefined,porEuro)*porEuro+v*(fx+itf)});/* ITF: 0,2 % solo al comprar, repartido entre compra y venta */
       if(idx){const b0=idx.bs.find(b=>b.t>=res.desde)||idx.bs[0];res.indice=(idx.bs[idx.bs.length-1].c/b0.c-1)*100}
       filas.push({sym,res})}
     pintaPrueba(filas,m)

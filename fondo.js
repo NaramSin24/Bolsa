@@ -1,6 +1,6 @@
 /* El dinero sin invertir de Método está en un fondo del S&P 500, como el de Sistema (que lo lleva scan/auto.js).
    Sigue la serie diaria de motores.json: [fecha, S&P 500 con dividendos, dólares por euro] */
-const FONDO_ANUAL=0.0027,ordenF=v=>1+v*0.001; // gastos e impuestos sobre sus dividendos, al año, y lo que cuesta cada orden
+const FONDO_ANUAL=0.0027,ordenF=IBKR.fondoEUR; // gastos e impuestos sobre sus dividendos, al año, y lo que cuesta cada orden
 const serieF=()=>(mot&&mot.mercado)||[];
 /* Fecha del último cierre de Nueva York antes del instante t */
 const cierreAntes=t=>{const n=new Date(t).toLocaleString('sv-SE',{timeZone:'America/New_York'});return new Date(Date.parse(n.slice(0,10))-(+n.slice(11,13)<16?864e5:0)).toISOString().slice(0,10)};

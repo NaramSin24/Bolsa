@@ -1,17 +1,18 @@
 /* Pestaña Rebote. El sistema opera solo cada noche en GitHub (scan/rebote.js → rebote.json); aquí se lee y se enseña */
 const REB_URL='https://raw.githubusercontent.com/NaramSin24/Bolsa/datos/rebote.json',REB_KEY='bolsa_rebote';
 let reb=null,rebT=0,rebC=null;
-const valeReb=j=>!!(j&&j.v===1&&j.curva&&j.curva.length&&j.plan);
+const valeReb=j=>!!(j&&j.v&&j.curva&&j.curva.length&&j.plan);
 try{const j=JSON.parse(localStorage.getItem(REB_KEY)||'null');if(valeReb(j))reb=j}catch(e){}
 async function cargarReb(){
   if(reb&&Date.now()-rebT<30*6e4)return reb;
   try{const r=await fetch(REB_URL+'?_='+Math.floor(Date.now()/6e5),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(valeReb(j)){reb=j;rebT=Date.now();try{localStorage.setItem(REB_KEY,JSON.stringify(j))}catch(e){}}}
   catch(e){console.log(e)} // sin red: la última copia
   return reb}
-/* Para la clasificación: desde la sesión b, con 10.000 € y las comisiones de Ajustes (la cuenta lleva ya las que trae la app). Como está en dólares, no paga el cambio de divisa en cada orden */
+/* Para la clasificación: desde la sesión b, con 10.000 € y las comisiones de Ajustes (la cuenta lleva ya las de Interactive Brokers, que son las que trae la app). Como está en dólares, no paga el cambio de divisa en cada orden */
 function pistaReb(b){
   if(!reb)return[];const C=reb.curva;let s=null;for(const x of C)if(x[0]<=b)s=x;const k=CAP_SIS/(s?s[1]:CAP_SIS),fx=new Map(C.map(x=>[x[0],x[2]/x[1]]));
-  const mas=reb.ops.filter(o=>o.t!=='d'&&(!s||o.f>s[0])).map(o=>{const v=Math.abs(o.v)*k/(fx.get(o.f)||reb.eur);return[o.f,comision(v)+v*num(S.cfg.slip)/100-Math.max(1,+(1+v*0.0005).toFixed(2))-v*0.0005]});
+  const mas=reb.ops.filter(o=>o.t!=='d'&&(!s||o.f>s[0])).map(o=>{const r=fx.get(o.f)||reb.eur,v=Math.abs(o.v)*k/r,q=o.q*k,ib=S.cfg.com.modo==='ibkr';
+    const lleva=o.t==='f'?IBKR.fondoUSD(v*r)/r:+(IBKR.eeuu(v*r,q)/r).toFixed(2)+v*0.0005;return[o.f,(o.t==='f'&&ib?lleva-v*0.0005:comision(v,o.s,q,r))+v*num(S.cfg.slip)/100-lleva]});
   let a=0,i=0;return C.filter(x=>x[0]>b).map(x=>{while(i<mas.length&&mas[i][0]<=x[0])a+=mas[i++][1];return[x[0],x[1]*k-a]})}
 
 const kvR=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`,accR=q=>qf(q)+(q===1?' acción':' acciones');
@@ -28,7 +29,7 @@ function pintaRebCta(j){
   $('rebCta').innerHTML=`<div class="between"><h2>Cuenta de Rebote</h2><span class="mut small">cierre del ${fNum(j.fecha)}</span></div>
     <div style="font-size:30px;font-weight:800;margin:4px 0 6px" class="num">${eur(u[1],0)}</div>`+
     kvR('Desde el '+fNum(j.ini),sp(g))+kvR('S&P 500, con dividendos',sp(b))+kvR('Diferencia',`<span class="${cls(Math.round((g-b)*10))}">${pct(g-b,1).replace(' %',' puntos')}</span>`)+kvR('Peor caída (S&P 500)',`${caida(1)} (${caida(3)})`)+
-    (j.est.ord?kvR('Comisiones pagadas',`${eur(j.est.com,0)} en ${j.est.ord} órdenes`)+kvR('Con las de Interactive Brokers iría en',e(u[2]+j.est.ib)):'')+
+    (j.est.ord?kvR('Comisiones pagadas',`${eur(j.est.com,0)} en ${j.est.ord} órdenes`):'')+
     `<h3 style="margin:14px 0 2px">Dónde está el dinero</h3>`+kvR(`En acciones (${j.pos.length} de 7)`,e(acc))+kvR('En el fondo del S&P 500',e(j.fondo))+kvR('En efectivo',e(Math.max(0,j.efe)))+
     `<p class="mut small" style="margin:8px 0 0">La cuenta está en dólares y se ve en euros al cambio de cada cierre: el resultado incluye lo que gane o pierda el dólar.</p>`+
     (j.parado?`<div class="aviso">Ha dejado de comprar desde el ${fNum(j.parado.f)}: ${j.parado.m==='caida'?'la cuenta ha caído más de un 45 % desde su máximo':'tras 200 operaciones, la media es de pérdida'}.</div>`:'')+

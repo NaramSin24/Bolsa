@@ -34,7 +34,7 @@ function probarCortos(valores,regimen,o,c=CORTO0){
   const slip=o.slip/100;let caja=o.capital,pico=o.capital,dd=0;const pos=new Map(),ops=[];
   for(const v of valores){v.idx=new Map(v.bs.map((b,i)=>[Sx.dia(b),i]))}
   const dias=[...new Set(valores.flatMap(v=>v.bs.map(Sx.dia)))].sort((a,b)=>a-b).filter(d=>d>=o.desde);
-  const gasto=(v,q,px)=>{const e=q*px/v.porEuro;return o.comision(e)+e*v.fx};
+  const gasto=(v,q,px)=>{const e=q*px/v.porEuro;return o.comision(e,v.sym,q,v.porEuro)+e*v.fx};
   const flot=()=>[...pos].reduce((s,[,p])=>s+p.q*(p.px-p.ult)/p.v.porEuro,0);
   const cerrar=(p,px,d,motivo)=>{px*=1+slip;const bruto=p.q*(p.px-px)/p.v.porEuro,g=gasto(p.v,p.q,px)+costeNoche(p.q*p.px/p.v.porEuro,d-p.dia,c);
     caja+=bruto-g;const pl=bruto-g-p.gEnt;ops.push({sym:p.v.sym,ent:p.dia,sal:d,pl,r:pl/p.riesgo,motivo});pos.delete(p.v.sym)};

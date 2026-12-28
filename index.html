@@ -266,13 +266,12 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
       <li><b>Compra:</b> hasta 7 acciones, con 1/7 de la cuenta cada una. Si hay más señales que huecos, primero las que más han caído.</li>
       <li><b>Venta:</b> tras el primer cierre con el RSI por encima de 50, o tras 10 sesiones si no llega. Sin stop.</li>
       <li><b>Dinero parado:</b> en un fondo del S&amp;P 500 mientras el índice cierre sobre su media de 200 sesiones. Si no, en efectivo.</li>
-      <li><b>Costes:</b> 1 € + 0,05 % y 0,05 % de deslizamiento por orden, también en el fondo. Un 0,25 % para cambiar los 10.000 € a dólares, una sola vez.</li>
+      <li><b>Costes:</b> las comisiones de Interactive Brokers (0,35 $ por orden de acciones; en el fondo, un 0,05 % con un mínimo de 1,70 $) y un 0,05 % de deslizamiento. El cambio a dólares, un 0,03 %, se paga una sola vez.</li>
       <li><b>Parada:</b> deja de comprar si la cuenta cae más de un 45 % desde su máximo, o si tras 200 operaciones la media es de pérdida.</li></ol>
       <p class="mut small">Precios de Yahoo Finanzas.</p></details></div>
     <div class="card"><details><summary><b>Qué esperar</b></summary><div class="small" style="line-height:1.6"><p>En la prueba de 2005 a 2026 ganó un 29,8 % anual, frente al 10,6 % del S&amp;P 500, con una caída del 38 % en el peor momento. Fuera de una prueba suele quedar la mitad de la ventaja.</p>
-      <p>Además hace unas 190 compras al año, así que las comisiones pesan mucho. Con la mitad de la ventaja, cuenta con esto:</p>
-      <ul style="padding-left:18px"><li>Con las comisiones de esta app, un 6 o 7 % al año: menos que el índice.</li><li>Con las de Interactive Brokers por niveles (0,35 $ por orden), un 14 o 15 %.</li></ul>
-      <p style="margin-bottom:0">Tendrá rachas malas. Nueve de cada diez veces, un mes debería acabar entre −10 y +10 %, un trimestre entre −14 y +20 % y un año entre −23 y +52 %, sin contar el cambio del dólar.</p></div></details></div>
+      <p>Con esa mitad y los costes de esta app, cuenta con un 12 o 13 % al año, y con ganar al índice solo la mitad de los años. Hace unas 190 compras al año: con un bróker más caro que Interactive Brokers, la ventaja desaparece.</p>
+      <p style="margin-bottom:0">Tendrá rachas malas. Nueve de cada diez veces, un mes debería acabar entre −9 y +11 %, un trimestre entre −13 y +22 % y un año entre −19 y +60 %, sin contar el cambio del dólar.</p></div></details></div>
   </section>
 
   <!-- AJUSTES -->
@@ -289,9 +288,10 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
     <div class="card">
       <h2>Costes (para que se parezca a un bróker real)</h2>
       <label for="cMod">Comisión por operación</label>
-      <select id="cMod"><option value="no">Sin comisión</option><option value="fijo">Fija por orden</option><option value="pct">Porcentaje (con mínimo y máximo)</option><option value="mixto">Fija + porcentaje</option></select>
-      <div class="row"><div><label>Fija (€)</label><input id="cFijo" type="number" inputmode="decimal" step="0.01"></div><div><label>Porcentaje (%)</label><input id="cPct" type="number" inputmode="decimal" step="0.01"></div></div>
-      <div class="row"><div><label>Mínimo (€)</label><input id="cMin" type="number" inputmode="decimal" step="0.01"></div><div><label>Máximo (€, 0 = sin)</label><input id="cMax" type="number" inputmode="decimal" step="0.01"></div></div>
+      <select id="cMod"><option value="ibkr">Interactive Brokers, por niveles</option><option value="no">Sin comisión</option><option value="fijo">Fija por orden</option><option value="pct">Porcentaje (con mínimo y máximo)</option><option value="mixto">Fija + porcentaje</option></select>
+      <p class="mut small" id="cIb" style="margin:6px 0 0">EE. UU.: 0,0035 $ por acción, con un mínimo de 0,35 $ y un máximo del 1 %. España: 0,05 %, mínimo 3 €. Resto de Europa: 0,05 %, entre 1,25 y 29 €. CFD de EE. UU.: 0,005 $ por acción, mínimo 1 $. Consultadas en diciembre de 2026.</p>
+      <div id="cMano"><div class="row"><div><label>Fija (€)</label><input id="cFijo" type="number" inputmode="decimal" step="0.01"></div><div><label>Porcentaje (%)</label><input id="cPct" type="number" inputmode="decimal" step="0.01"></div></div>
+      <div class="row"><div><label>Mínimo (€)</label><input id="cMin" type="number" inputmode="decimal" step="0.01"></div><div><label>Máximo (€, 0 = sin)</label><input id="cMax" type="number" inputmode="decimal" step="0.01"></div></div></div>
       <div class="row"><div><label>Cambio de divisa (%)</label><input id="cFx" type="number" inputmode="decimal" step="0.01"></div><div><label>Deslizamiento (%)</label><input id="cSlip" type="number" inputmode="decimal" step="0.01"></div></div>
       <p class="mut small" style="margin:6px 0 0">El deslizamiento empeora un poco el precio de las órdenes a mercado y stop, como pasa en la realidad (horquilla y movimiento del precio).</p>
       <label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--tx);font-weight:500;margin-top:14px"><input type="checkbox" id="cItf" style="width:auto"> Impuesto sobre transacciones financieras (0,2 % al comprar acciones españolas)</label>
@@ -430,10 +430,11 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <div id="toast"></div>
 
 <script src="lw-charts.js"></script>
+<script src="costes.js"></script>
 <script src="metodos.js"></script>
 <script src="sistema.js"></script>
 <script>
-const APP_VER='16 · 28 dic 2026';
+const APP_VER='17 · 29 dic 2026';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
@@ -450,10 +451,11 @@ const nid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 /* ================= Datos ================= */
 const KEY='bolsa_v1';
-const CFG0={capital:10000,com:{modo:'mixto',fijo:1,pct:0.05,min:1,max:0},fx:0.25,slip:0.05,itf:true,ret:19,frac:false,corto:false,gar:50,prest:3,bench:'^GSPC'};
+const CFG0={capital:10000,com:{modo:'ibkr',fijo:1,pct:0.05,min:1,max:0},fx:0.03,ib:1,slip:0.05,itf:true,ret:19,frac:false,corto:false,gar:50,prest:3,bench:'^GSPC'};
 const nuevo=()=>({cfg:JSON.parse(JSON.stringify(CFG0)),inicio:Date.now(),cash:CFG0.capital,depositos:CFG0.capital,pos:{},ordenes:[],movs:[],watch:['^GSPC','^IBEX','AAPL','MSFT','SAN.MC','IWDA.AS'],info:{},fx:{},alertas:[],hist:[],eventos:{},ultPrest:Date.now()});
 let S=nuevo();
-function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.cfg){S=Object.assign(nuevo(),j);S.cfg=Object.assign(JSON.parse(JSON.stringify(CFG0)),j.cfg);S.cfg.com=Object.assign({},CFG0.com,j.cfg.com||{})}}catch(e){}separaCuentas();
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.cfg){S=Object.assign(nuevo(),j);S.cfg=Object.assign(JSON.parse(JSON.stringify(CFG0)),j.cfg);S.cfg.com=Object.assign({},CFG0.com,j.cfg.com||{});
+  if(!j.cfg.ib){S.cfg.com.modo='ibkr';S.cfg.fx=CFG0.fx}}}catch(e){}separaCuentas(); // hasta la versión 16 eran 1 € + 0,05 % y un 0,25 % de cambio
   for(const o of S.ordenes)if(o.cta==='metodo'&&o.estado==='pendiente'&&o.lado==='compra'&&!o.cierra&&o.perm===undefined)o.perm=0} // hasta la versión 14 no pedía permiso
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('No se pudo guardar',1)}}
 
@@ -523,10 +525,12 @@ const tasaYa=m=>{const d=divisaReal(m||'EUR');return d==='EUR'?1:(S.fx[d]||{}).r
 const aEUR=(importe,m,r)=>importe/factorSub(m)/(r??tasaYa(m)??1);
 
 /* ================= Costes ================= */
-function comision(valorEUR){const c=S.cfg.com;let v=0;
+/* En euros. sym, cantidad y r (dólares por euro): si se conocen, para aplicar la tarifa exacta de su mercado */
+function comision(valorEUR,sym,q,r){const c=S.cfg.com;let v=0;
+  if(c.modo==='ibkr'){const d=r||tasaYa('USD')||1.07;return+(!sym||esUSA(sym)?IBKR.eeuu(valorEUR*d,q)/d:/\.MC$/i.test(sym)?IBKR.espana(valorEUR):IBKR.europa(valorEUR)).toFixed(2)}
   if(c.modo==='fijo')v=num(c.fijo);else if(c.modo==='pct')v=valorEUR*num(c.pct)/100;else if(c.modo==='mixto')v=num(c.fijo)+valorEUR*num(c.pct)/100;
   if(c.modo!=='no'){if(num(c.min))v=Math.max(v,num(c.min));if(num(c.max))v=Math.min(v,num(c.max))}return+v.toFixed(2)}
-function costes(sym,lado,q,precio,m,r){const v=aEUR(q*precio,m,r);const com=comision(v),fx=divisaReal(m)!=='EUR'?+(v*num(S.cfg.fx)/100).toFixed(2):0,itf=lado==='compra'&&S.cfg.itf&&/\.MC$/i.test(sym)?+(v*0.002).toFixed(2):0;
+function costes(sym,lado,q,precio,m,r){const v=aEUR(q*precio,m,r);const com=comision(v,sym,q,divisaReal(m)==='USD'?r:null),fx=divisaReal(m)!=='EUR'?+(v*num(S.cfg.fx)/100).toFixed(2):0,itf=lado==='compra'&&S.cfg.itf&&/\.MC$/i.test(sym)?+(v*0.002).toFixed(2):0;
   return{v,com,fx,itf,total:com+fx+itf}}
 
 /* ================= Posiciones (lotes FIFO, como Hacienda) ================= */
@@ -1045,6 +1049,7 @@ $('bench').onchange=e=>{S.cfg.bench=e.target.value;save();pintaEquity()};
 /* ================= Ajustes ================= */
 function renderAju(){const c=S.cfg;$('cCap').value=c.capital;$('cMod').value=c.com.modo;$('cFijo').value=c.com.fijo;$('cPct').value=c.com.pct;$('cMin').value=c.com.min;$('cMax').value=c.com.max;
   $('cFx').value=c.fx;$('cSlip').value=c.slip;$('cItf').checked=!!c.itf;$('cRet').value=c.ret;$('cFrac').checked=!!c.frac;$('cCorto').checked=!!c.corto;$('cGar').value=c.gar;$('cPrest').value=c.prest;$('verTxt').textContent=APP_VER;
+  $('cIb').style.display=c.com.modo==='ibkr'?'':'none';$('cMano').style.display=c.com.modo==='ibkr'?'none':'';
   ['cFijo','cPct','cMin','cMax'].forEach(id=>$(id).disabled=c.com.modo==='no');$('cFijo').disabled=c.com.modo==='no'||c.com.modo==='pct';$('cPct').disabled=c.com.modo==='no'||c.com.modo==='fijo'}
 const aj=(id,fn)=>$(id).onchange=e=>{fn(e.target);save();renderAju()};
 aj('cCap',t=>S.cfg.capital=num(t.value)||10000);aj('cMod',t=>S.cfg.com.modo=t.value);aj('cFijo',t=>S.cfg.com.fijo=num(t.value));aj('cPct',t=>S.cfg.com.pct=num(t.value));aj('cMin',t=>S.cfg.com.min=num(t.value));aj('cMax',t=>S.cfg.com.max=num(t.value));
@@ -1094,7 +1099,7 @@ $('bAct').onclick=()=>actualizar(true);
 <script>
 /* ================= Arranque ================= */
 load();
-{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('Nueva pestaña: Rebote'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
+{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('Comisiones de Interactive Brokers en todos los sistemas'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
 if(!S.hist.length)foto();cargarModulo();renderAll();pintaEstado();
 actualizar(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(S.ult||0)>2*6e4)actualizar(false)});

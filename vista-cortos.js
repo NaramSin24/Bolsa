@@ -1,6 +1,6 @@
 /* Pestaña Cortos: cuenta CFD propia, sin tocar la cartera ni el sistema en largo */
 const cfd=()=>{const c=S.cortos||(S.cortos={});c.caja??=CORTO0.capital;c.lista||(c.lista=[]);c.pos||(c.pos={});c.cerradas||(c.cerradas=[]);return c};
-const comisionCfd=e=>comision(e);
+const comisionCfd=(e,sym,q,r)=>{if(S.cfg.com.modo!=='ibkr')return comision(e);const d=r||tasaYa('USD')||1.07;return+(!sym||esUSA(sym)?IBKR.cfd(e*d,q)/d:IBKR.cfdEuropa(e)).toFixed(2)};
 async function velasCorto(sym,desde){const d=await diarias(sym,desde);if(!d)return null;return{bs:d.bs,hoy:d.hoy,mon:(d.r.meta&&d.r.meta.currency)||'USD'}}
 async function mercadoDe(){const d=await diarias('SPY',Date.now()/1000-600*86400);if(!d||d.bs.length<200)return null;
   const m=new Map();d.bs.forEach((b,i)=>{const x=mediaC(d.bs,i,200);if(x!=null)m.set(dia(b),b.c>x)});return m}
@@ -8,7 +8,7 @@ const alcistaEn=(m,d)=>{for(let k=d;k>d-10;k--)if(m.has(k))return m.get(k);retur
 const eqCorto=()=>cfd().caja+Object.values(cfd().pos).reduce((s,p)=>s+p.q*(p.px-p.ult)/p.porEuro,0);
 function cerrarCorto(sym,px,t,motivo){const c=cfd(),p=c.pos[sym];if(!p)return;const slip=num(S.cfg.slip)/100;px*=1+slip;
   const bruto=p.q*(p.px-px)/p.porEuro,e=p.q*px/p.porEuro,noches=Math.max(0,Math.round((t-p.t)/864e5));
-  const g=comisionCfd(e)+e*p.fx+costeNoche(p.q*p.px/p.porEuro,noches);c.caja+=bruto-g;const pl=bruto-g-p.gEnt;
+  const g=comisionCfd(e,sym,p.q,p.porEuro)+e*p.fx+costeNoche(p.q*p.px/p.porEuro,noches);c.caja+=bruto-g;const pl=bruto-g-p.gEnt;
   c.cerradas.push({sym,ent:p.t,sal:t,eur:+pl.toFixed(2),r:pl/p.riesgo,motivo});delete c.pos[sym]}
 /* Pone al día la cuenta CFD sesión a sesión */
 async function gestionCortos(){
@@ -25,7 +25,7 @@ async function gestionCortos(){
       const du=(s.stop-px)/porEuro,q=motivo?0:Math.floor(Math.min(eq*CORTO0.riesgo/100/du,eq*CORTO0.maxPeso/100/(px/porEuro)));
       if(!motivo&&q<1)motivo='cuenta demasiado pequeña';
       if(motivo)toast(f.sym+': señal en corto, pero no se abre ('+motivo+')',1);
-      else{const fx=divisaReal(d.mon)!=='EUR'?num(S.cfg.fx)/100:0,v=q*px/porEuro,gEnt=comisionCfd(v)+v*fx;c.caja-=gEnt;
+      else{const fx=divisaReal(d.mon)!=='EUR'?num(S.cfg.fx)/100:0,v=q*px/porEuro,gEnt=comisionCfd(v,f.sym,q,porEuro)+v*fx;c.caja-=gEnt;
         c.pos[f.sym]={t:e.t*1000,oRef:e.o,px,stop:s.stop,q,porEuro,fx,gEnt,riesgo:q*du,mon:d.mon,ult:e.o,rev:0,arriba:false,salir:null,tipo:s.tipo};n++}
       c.lista=c.lista.filter(x=>x!==f);break}
   }
@@ -68,7 +68,7 @@ const pruebaCortos=()=>conBloqueo('kProbar','kRes',async aviso=>{
   const valores=[];for(const {sym,d} of await cargarVarios(syms,ini,aviso)){if(!d||d.bs.length<250)continue;const mon=(d.r.meta&&d.r.meta.currency)||'USD',tc=await tasa(mon);if(tc==null)continue;
     valores.push({sym,bs:d.bs,porEuro:tc*factorSub(mon),fx:divisaReal(mon)!=='EUR'?num(S.cfg.fx)/100:0})}
   if(!valores.length)return aviso('No han llegado datos.');
-  const r=probarCortos(valores,reg,{capital:CORTO0.capital,slip:num(S.cfg.slip),comision,desde:Math.floor(desdeT/86400)});
+  const r=probarCortos(valores,reg,{capital:CORTO0.capital,slip:num(S.cfg.slip),comision:comisionCfd,desde:Math.floor(desdeT/86400)});
   const kv=(k,v)=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`;
   $('kRes').innerHTML='<div class="mt">'+kv('Rentabilidad',`<span class="${cls(r.rent)}">${pct(r.rent,1)}</span>`)+kv('Peor caída',pct(r.dd,1))+kv('Operaciones',r.ops.length)+kv('Aciertos',r.ops.length?Math.round(r.ganadoras*100/r.ops.length)+' %':'—')+kv('R por operación',r.ops.length?n2(r.r):'—')+'</div>'+(r.ops.length<30?'<div class="aviso">Menos de 30 operaciones: no permite sacar conclusiones.</div>':'')});
 $('kBtn').onclick=candidatosCortos;$('kProbar').onclick=pruebaCortos;
