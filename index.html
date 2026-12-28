@@ -174,7 +174,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
   <section id="vMet" class="view">
     <div class="card" id="gReg"></div>
     <div class="card" id="gCta"></div>
-    <div class="card"><div class="between"><h2>Lista de la semana</h2><button class="sm fit" id="wNuevo">Añadir</button></div><div id="wLista"></div></div>
+    <div class="card"><div class="between"><h2>Elegir a mano</h2><button class="sm fit" id="wNuevo">Añadir</button></div><p class="mut small" style="margin:6px 0 0">Opcional. Lo que vigiles aquí se compra en otra cuenta de 10.000 €, «Sistema a mano», para ver si tu criterio mejora al automático. <span id="wCta"></span></p><div id="wLista"></div></div>
     <div class="card"><div class="between"><h2>Buscador de acciones</h2><button class="sm fit" id="bqReset">Filtros del sistema</button></div>
       <p class="mut small" style="margin:6px 0">Acciones de EE. UU. desde 1.000 millones de capitalización que negocian al menos 5 millones de dólares al día, analizadas cada noche.</p>
       <details><summary class="small">Cambiar filtros</summary><div id="bqFil"></div></details>
@@ -405,7 +405,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <script src="metodos.js"></script>
 <script src="sistema.js"></script>
 <script>
-const APP_VER='13 · 28 dic 2026';
+const APP_VER='14 · 28 dic 2026';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
@@ -450,7 +450,9 @@ async function getJSON(u,ms=12000){
     try{const j=await Promise.any(PROX.map((p,i)=>via(p,url,ms,ab.signal).then(x=>{if(proxOK!==i){proxOK=i;localStorage.setItem('bolsa_prox',i)}return x})));ab.abort();return j}catch(e){}}
   return null}
 const YH='https://query1.finance.yahoo.com';
-async function chart(sym,q){const j=await getJSON(YH+'/v8/finance/chart/'+encodeURIComponent(sym)+'?'+q);const r=j&&j.chart&&j.chart.result&&j.chart.result[0];return r||null}
+const SPL={}; // desdoblamientos que han ido llegando: {símbolo:{fecha:{date,numerator,denominator}}}
+async function chart(sym,q){const j=await getJSON(YH+'/v8/finance/chart/'+encodeURIComponent(sym)+'?'+q);const r=j&&j.chart&&j.chart.result&&j.chart.result[0];
+  if(r&&r.events&&r.events.splits)SPL[sym]=Object.assign(SPL[sym]||{},r.events.splits);return r||null}
 function barras(r){const ts=r.timestamp||[],q=(r.indicators&&r.indicators.quote&&r.indicators.quote[0])||{},out=[];
   for(let i=0;i<ts.length;i++){const o=q.open[i],h=q.high[i],l=q.low[i],c=q.close[i];if(o==null||h==null||l==null||c==null)continue;out.push({t:ts[i],o,h,l,c,v:(q.volume||[])[i]||0})}return out}
 /* Finnhub: precio en vivo de acciones de EE. UU. con la clave del usuario */
@@ -459,11 +461,19 @@ const esUSA=sym=>/^[A-Z]{1,5}(-[A-Z])?$/.test(sym);
 async function finnhub(sym){const c=new AbortController(),t=setTimeout(()=>c.abort(),6000);
   try{const r=await fetch('https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(sym.replace('-','.'))+'&token='+encodeURIComponent(claveFinn()),{signal:c.signal});
     if(!r.ok)return null;const j=await r.json();return j&&j.c>0&&j.t>0?j:null}catch(e){return null}finally{clearTimeout(t)}}
+/* Respaldo: las diez últimas sesiones de unas 2.300 acciones de EE. UU., que publica la tarea nocturna. Solo se pide si no contesta ningún intermediario */
+let diasN=null,diasT=0;
+async function diasNoche(sym){if(!esUSA(sym))return null;
+  if(!diasN||Date.now()-diasT>36e5){diasT=Date.now();try{const r=await fetch('https://raw.githubusercontent.com/NaramSin24/Bolsa/datos/dias.json?_='+Math.floor(Date.now()/6e5),{cache:'no-store'});if(r.ok)diasN=await r.json()}catch(e){}}
+  const v=diasN&&diasN.v[sym];return v?diasN.d.map((d,i)=>({t:d*86400+52200,o:v[4*i],h:v[4*i+1],l:v[4*i+2],c:v[4*i+3]})).filter(b=>b.c>0):null}
 async function cotizar(sym){
   const vivo=claveFinn()&&esUSA(sym)?await finnhub(sym):null,ya=S.info[sym];
   // con precio en vivo, Yahoo solo hace falta una vez cada 6 h (divisa y horario)
   if(vivo&&ya&&ya.mon==='USD'&&Date.now()-(ya.meta||0)<6*36e5)return Object.assign(ya,{precio:vivo.c,prev:vivo.pc,t:vivo.t*1000,act:Date.now()});
-  const r=await chart(sym,'interval=1d&range=5d&_='+Math.floor(Date.now()/6e4));if(!r||!r.meta)return null;const m=r.meta;
+  const r=await chart(sym,'interval=1d&range=5d&events=split&_='+Math.floor(Date.now()/6e4));
+  if(!r||!r.meta){const b=await diasNoche(sym),u=b&&b[b.length-1],t=u?(u.t+23400)*1000:0;if(!u||ya&&ya.t>=t)return null;aplicaSplits(sym,(diasN.sp||{})[sym]); // último cierre
+    return S.info[sym]=Object.assign(ya||{nombre:sym,mon:'USD',exch:''},{precio:u.c,prev:b.length>1?b[b.length-2].c:u.c,t,act:Date.now()})}
+  aplicaSplits(sym,(r.events||{}).splits);const m=r.meta;
   const tp=m.currentTradingPeriod&&m.currentTradingPeriod.regular;
   const inf=S.info[sym]=Object.assign(S.info[sym]||{},{precio:m.regularMarketPrice,prev:m.chartPreviousClose??m.previousClose,t:(m.regularMarketTime||0)*1000,mon:m.currency||'USD',
     nombre:(S.info[sym]||{}).nombre||m.longName||m.shortName||sym,exch:m.fullExchangeName||m.exchangeName||'',ini:tp?tp.start*1000:0,fin:tp?tp.end*1000:0,tipo:m.instrumentType||'',gmt:m.gmtoffset||0,act:Date.now(),meta:Date.now()});
@@ -479,8 +489,8 @@ const divisaReal=m=>m==='GBp'?'GBP':m==='ILA'?'ILS':m==='ZAc'?'ZAR':m;
 const factorSub=m=>m==='GBp'||m==='ILA'||m==='ZAc'?100:1;
 async function tasa(m){const d=divisaReal(m||'EUR');if(d==='EUR')return 1;const c=S.fx[d];if(c&&Date.now()-c.t<15*6e4)return c.r;
   const r=await chart('EUR'+d+'=X','interval=1d&range=5d');if(r&&r.meta&&r.meta.regularMarketPrice){S.fx[d]={r:r.meta.regularMarketPrice,t:Date.now()};return S.fx[d].r}
-  return c?c.r:null}
-const tasaYa=m=>{const d=divisaReal(m||'EUR');return d==='EUR'?1:(S.fx[d]||{}).r||null};
+  return c?c.r:d==='USD'&&aut?aut.eur:null}
+const tasaYa=m=>{const d=divisaReal(m||'EUR');return d==='EUR'?1:(S.fx[d]||{}).r||(d==='USD'&&aut?aut.eur:null)}; // si no llega el cambio, el del último cierre
 const aEUR=(importe,m,r)=>importe/factorSub(m)/(r??tasaYa(m)??1);
 
 /* ================= Costes ================= */
@@ -491,22 +501,26 @@ function costes(sym,lado,q,precio,m,r){const v=aEUR(q*precio,m,r);const com=comi
   return{v,com,fx,itf,total:com+fx+itf}}
 
 /* ================= Posiciones (lotes FIFO, como Hacienda) ================= */
-/* Cada sistema tiene su dinero. '' es tu cartera y vive en S; las demás, en S.cuentas. Órdenes y movimientos llevan su cuenta en .cta */
-const CAP_SIS=10000,NCTA={'':'Mi cartera',sistema:'Sistema'}; // el módulo privado añade la suya
-const cta=c=>{if(!c)return S;const k=S.cuentas||(S.cuentas={}),K=k[c]||(k[c]={cash:CAP_SIS,depositos:CAP_SIS,pos:{},hist:[],inicio:Date.now()}),x=c==='metodo'&&cfdMod();
+/* Cada sistema tiene su dinero. '' es tu cartera y vive en S; 'auto' es Sistema, que lo lleva GitHub (cuenta-auto.js); las demás, en S.cuentas.
+   Órdenes y movimientos llevan su cuenta en .cta */
+const CAP_SIS=10000,NCTA={'':'Mi cartera',auto:'Sistema',sistema:'Sistema a mano'}; // el módulo privado añade la suya
+const cta=c=>{if(!c)return S;if(c==='auto')return cuentaAuto();const k=S.cuentas||(S.cuentas={}),K=k[c]||(k[c]={cash:CAP_SIS,depositos:CAP_SIS,pos:{},hist:[],inicio:Date.now()}),x=c==='metodo'&&cfdMod();
   if(x&&!K.cfd){K.cfd=x.ini;K.cash-=x.ini} // el dinero de su cuenta de cortos sale de los mismos 10.000 €
   if(x&&S.priv.listaC){x.lista=S.priv.listaC.concat(x.lista);delete S.priv.listaC} // la vigilancia guardada al separar las cuentas
   return K};
-const ctas=()=>Object.keys(NCTA),de=(x,c)=>(x.cta||'')===(c||''),todasPos=()=>ctas().flatMap(c=>Object.values(cta(c).pos));
+const de=(x,c)=>(x.cta||'')===(c||''),movsDe=c=>c==='auto'?autM:S.movs.filter(m=>de(m,c)),propias=()=>Object.keys(NCTA).filter(c=>c!=='auto'),todasPos=()=>propias().flatMap(c=>Object.values(cta(c).pos));
+// «Sistema a mano» solo se enseña si lo has usado
+const enUso=c=>Object.keys(cta(c).pos).length>0||[S.movs,S.ordenes].some(L=>L.some(x=>de(x,c))),ctas=()=>Object.keys(NCTA).filter(c=>c!=='sistema'||enUso(c));
 const tagCta=x=>x.cta?`<span class="tag">${esc(NCTA[x.cta]||x.cta)}</span>`:'';
 const posDe=(sym,c)=>cta(c).pos[sym];
 const cantidad=(sym,c)=>(posDe(sym,c)?posDe(sym,c).lotes.reduce((s,l)=>s+l.q,0):0);
-function valorPos(p){const i=S.info[p.sym]||{},px=i.precio??p.ult,q=p.lotes.reduce((s,l)=>s+l.q,0);return aEUR(q*px,p.mon)}
+function valorPos(p){const i=p.r?{}:S.info[p.sym]||{},px=i.precio??p.ult,q=p.lotes.reduce((s,l)=>s+l.q,0);return aEUR(q*px,p.mon,p.r)}
 function costePos(p){return p.lotes.reduce((s,l)=>s+l.eur,0)}
 function resumen(c){
   let largo=0,corto=0,coste=0,dia=0;const K=cta(c);
   for(const p of Object.values(K.pos)){const v=valorPos(p),q=cantidad(p.sym,c);if(q>0)largo+=v;else corto+=-v;coste+=costePos(p);
-    const i=S.info[p.sym];if(i&&i.prev)dia+=aEUR(q*(i.precio-i.prev),p.mon)}
+    const i=S.info[p.sym];if(i&&i.prev&&!p.r)dia+=aEUR(q*(i.precio-i.prev),p.mon)}
+  if(K.fija)dia=K.dia;
   const reservado=S.ordenes.filter(o=>de(o,c)&&o.estado==='pendiente'&&o.lado==='compra'&&!o.cierra).reduce((s,o)=>s+(o.reserva||0),0);
   const capital=K.cash+largo-corto,garantia=corto*(1+num(S.cfg.gar)/100);
   const disponible=K.cash-reservado-garantia;
@@ -586,8 +600,11 @@ async function revisarOrdenes(){
   for(const [sym,os] of Object.entries(porSym)){
     const desde=Math.min(...os.map(o=>o.tRev||o.t)),edad=Date.now()-desde;
     const iv=edad<5*864e5?'5m':edad<55*864e5?'30m':'1d';
-    const r=await chart(sym,'interval='+iv+'&period1='+Math.floor(desde/1000-60)+'&period2='+Math.floor(Date.now()/1000));
-    if(!r)continue;const bs=barras(r);
+    const r=await chart(sym,'interval='+iv+'&events=split&period1='+Math.floor(desde/1000-60)+'&period2='+Math.floor(Date.now()/1000));
+    let bs=r&&barras(r);if(!bs){const d=await diasNoche(sym);if(!d||!d.length||d[0].t*1000>desde)continue; // tiene que cubrir todo lo que falta por mirar
+      // del día en que se miró por última vez a media sesión solo vale el cierre
+      bs=d.filter(b=>(b.t+23400)*1000>desde).map(b=>b.t*1000<desde?{t:b.t+23340,o:b.c,h:b.c,l:b.c,c:b.c}:b);if(!bs.length)continue}
+    aplicaSplits(sym,r?(r.events||{}).splits:(diasN.sp||{})[sym]); // Yahoo ya da todas las velas con el precio nuevo
     for(const o of os.sort((a,b)=>a.t-b.t)){if(o.estado!=='pendiente')continue;
       const t0=o.tRev||o.t;let prev=null,hecho=false;
       for(const b of bs){const bt=b.t*1000+(iv==='1d'?0:0);
@@ -604,16 +621,25 @@ async function revisarOrdenes(){
   return n}
 
 /* ================= Dividendos y splits ================= */
+/* Ajusta posiciones, órdenes y alertas anteriores al desdoblamiento, una vez por cuenta */
+function aplicaSplits(sym,splits){let n=0;
+  for(const s of Object.values(splits||{})){const f=s.numerator/s.denominator,t=s.date*1000;if(!(f>0)||f===1)continue;
+    const ka='a:s:'+sym+':'+s.date,as=S.eventos[ka]?[]:S.alertas.filter(a=>a.on&&a.sym===sym&&a.t<t);if(as.length){S.eventos[ka]=1;as.forEach(a=>a.precio/=f)}
+    for(const c of propias()){const k=(c?c+':':'')+'s:'+sym+':'+s.date;if(S.eventos[k])continue;
+      const p=cta(c).pos[sym],ls=p?p.lotes.filter(l=>l.t<t):[],os=S.ordenes.filter(o=>de(o,c)&&o.sym===sym&&o.estado==='pendiente'&&o.t<t);if(!ls.length&&!os.length)continue;
+      S.eventos[k]=1;n++;ls.forEach(l=>{l.q*=f;l.p/=f});os.forEach(o=>{o.q*=f;if(!o.sis)for(const x of ['lim','stop','sl','tp','ext','tope'])if(o[x])o[x]/=f}); // las de «Sistema a mano» las ajusta gestionSistema
+      if(!ls.length)continue;p.ult/=f;const l=c==='metodo'&&((S.priv||{}).largos||{})[sym];if(l)l.stop/=f;
+      S.movs.push({id:nid('m'),cta:c||undefined,t,tipo:'split',sym,nombre:p.nombre,mon:p.mon,factor:f,nota:'Split '+s.numerator+':'+s.denominator})}}
+  return n}
 function cantidadEn(sym,t,c){let q=0;for(const m of S.movs.filter(x=>de(x,c)&&x.sym===sym&&x.t<t).sort((a,b)=>a.t-b.t)){if(m.tipo==='compra')q+=m.q;else if(m.tipo==='venta')q-=m.q;else if(m.tipo==='split')q*=m.factor}return q}
 async function revisarEventos(){
   const hoy=hoyISO();if(S.ultEventos===hoy)return 0;let n=0;
-  for(const c of ctas())for(const p of Object.values(cta(c).pos)){const pre=c?c+':':'',de_=c||undefined;
+  const antes=S.ultEventos?Date.parse(S.ultEventos)-864e5:Date.now(),vendidas=c=>[...new Set(S.movs.filter(m=>de(m,c)&&m.tipo==='venta'&&m.t>antes&&!cta(c).pos[m.sym]).map(m=>m.sym))].map(sym=>{ // lo vendido desde la última vez también pudo dar dividendo
+    const m=S.movs.filter(x=>de(x,c)&&x.sym===sym&&x.tipo==='compra').sort((a,b)=>b.t-a.t)[0];return m&&{sym,nombre:m.nombre,mon:m.mon,desde:m.t,lotes:[],ya:1}}).filter(Boolean);
+  for(const c of propias())for(const p of [...Object.values(cta(c).pos),...vendidas(c)]){const pre=c?c+':':'',de_=c||undefined;
     const r=await chart(p.sym,'interval=1d&events=div,split&period1='+Math.floor(p.desde/1000-86400)+'&period2='+Math.floor(Date.now()/1000));if(!r)continue;
     const ev=r.events||{};
-    for(const s of Object.values(ev.splits||{})){const k=pre+'s:'+p.sym+':'+s.date;if(S.eventos[k]||s.date*1000<=p.desde)continue;S.eventos[k]=1;
-      const f=s.numerator/s.denominator;if(!(f>0)||f===1)continue;
-      p.lotes.forEach(l=>{l.q*=f;l.p/=f});S.ordenes.filter(o=>de(o,c)&&o.sym===p.sym&&o.estado==='pendiente').forEach(o=>{o.q*=f;['lim','stop','sl','tp','ext'].forEach(k=>{if(o[k])o[k]/=f})});
-      S.movs.push({id:nid('m'),cta:de_,t:s.date*1000,tipo:'split',sym:p.sym,nombre:p.nombre,mon:p.mon,factor:f,nota:'Split '+s.numerator+':'+s.denominator});n++}
+    n+=aplicaSplits(p.sym,ev.splits);
     for(const d of Object.values(ev.dividends||{})){const k=pre+'d:'+p.sym+':'+d.date;if(S.eventos[k])continue;S.eventos[k]=1;
       const q=cantidadEn(p.sym,d.date*1000,c);if(!q)continue;const rt=await tasa(p.mon);if(rt==null){delete S.eventos[k];continue}
       const bruto=aEUR(q*d.amount,p.mon,rt);const neto=q>0?bruto*(1-num(S.cfg.ret)/100):bruto;
@@ -632,7 +658,7 @@ async function actualizar(manual){
   const syms=[...new Set([...todasPos().map(p=>p.sym),...S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.sym),...S.alertas.filter(a=>a.on).map(a=>a.sym),...(verMer?[...S.watch,...IND.map(x=>x[0])]:[])])]
     .filter(s=>!S.info[s]||Date.now()-(S.info[s].act||0)>45e3);
   let ok=0;const cola=[...syms];
-  await Promise.all([1,2,3,4].map(async()=>{while(cola.length){const s=cola.shift();if(await cotizar(s))ok++}}));
+  await Promise.all([cargarAuto(),...[1,2,3,4].map(async()=>{while(cola.length){const s=cola.shift();if(await cotizar(s))ok++}})]);
   for(const m of new Set(todasPos().map(p=>p.mon).concat(S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.mon))))await tasa(m);
   let ej=0,ev=0;try{ej=await revisarOrdenes()}catch(e){console.log(e)}try{ev=await revisarEventos()}catch(e){console.log(e)}
   try{ej+=await gestionSistema();if(await buscarEntradas()){ej+=await revisarOrdenes();ej+=await gestionSistema()}}catch(e){console.log(e)}
@@ -650,7 +676,7 @@ const valorCfd=c=>c?c.caja+Object.values(c.pos||{}).reduce((s,x)=>s+x.q*(x.px-x.
 const valorCta=c=>resumen(c).capital+(c==='metodo'?valorCfd(cfdMod()):0);
 // Foto diaria del valor de cada cuenta (para los gráficos)
 function foto(){const d=hoyISO(),pon=(K,v,dep)=>{const h=K.hist||(K.hist=[]),u=h[h.length-1];v=+v.toFixed(2);if(u&&u.d===d){u.v=v;u.dep=dep}else h.push({d,v,dep})};
-  for(const c of ctas())pon(cta(c),valorCta(c),cta(c).depositos);
+  for(const c of propias())pon(cta(c),valorCta(c),cta(c).depositos);
   if(S.cortos&&!NCTA.metodo)pon(S.cortos,valorCfd(S.cortos),CORTO0.capital)}
 
 /* ================= Alertas ================= */
@@ -663,21 +689,21 @@ const pintaChips=id=>$(id).innerHTML=ctas().map(c=>`<button class="chip${c===vCt
 ['cChips','rChips'].forEach(id=>$(id).onclick=e=>{const b=e.target.closest('.chip');if(b){vCta=b.dataset.c;renderAll()}});
 /* Filas de posiciones de una cuenta */
 function filasPos(c){const total=valorCta(c);return Object.values(cta(c).pos).sort((a,b)=>Math.abs(valorPos(b))-Math.abs(valorPos(a))).map(p=>{
-    const i=S.info[p.sym]||{},q=cantidad(p.sym,c),v=valorPos(p),k=costePos(p),g=q>0?v-k:-k-(-v),gp=k?g*100/Math.abs(k):0,med=Math.abs(p.lotes.reduce((s,l)=>s+l.q*l.p,0)/q);
+    const i=p.r?{}:S.info[p.sym]||{},q=cantidad(p.sym,c),v=valorPos(p),k=costePos(p),g=q>0?v-k:-k-(-v),gp=k?g*100/Math.abs(k):0,med=Math.abs(p.lotes.reduce((s,l)=>s+l.q*l.p,0)/q);
     const dch=i.prev?(i.precio-i.prev)*100/i.prev:0,peso=total?Math.abs(v)*100/total:0;
-    return `<div class="it" data-sym="${esc(p.sym)}"><div class="tx"><b>${esc(p.sym)}${q<0?'<span class="tag v">CORTO</span>':''}</b><span>${qf(Math.abs(q))} × ${money(med,p.mon)} · ${peso.toFixed(1).replace('.',',')} % de la cuenta</span><span>Ahora ${money(i.precio??p.ult,p.mon)} <span class="${cls(dch)}">${pct(dch)}</span></span></div>
+    return `<div class="it" data-sym="${esc(p.sym)}"><div class="tx"><b>${esc(p.sym)}${q<0?'<span class="tag v">CORTO</span>':''}</b><span>${qf(Math.abs(q))} × ${money(med,p.mon)} · ${peso.toFixed(1).replace('.',',')} %${p.r?'':' de la cuenta'}</span><span>Ahora ${money(i.precio??p.ult,p.mon)} ${p.r?'· stop '+n2(p.stop):`<span class="${cls(dch)}">${pct(dch)}</span>`}</span></div>
       <div class="vl"><b>${eur(Math.abs(v))}</b><span class="${cls(g)}">${g>=0?'+':''}${eur(g)} · ${pct(gp)}</span></div></div>`}).join('')}
 /* Cortos en CFD de la cuenta del módulo */
 const cortosDe=c=>c==='metodo'&&cfdMod()?Object.entries(cfdMod().pos||{}):[];
 const filasCfd=c=>cortosDe(c).map(([s,x])=>{const g=x.q*(x.px-x.ult)/x.porEuro;return`<div class="it" data-sym="${esc(s)}"><div class="tx"><b>${esc(s)}<span class="tag v">CORTO CFD</span></b><span>${qf(x.q)} × ${money(x.px,x.mon)}</span><span>Ahora ${money(x.ult,x.mon)}</span></div>
       <div class="vl"><b>${eur(x.q*x.ult/x.porEuro)}</b><span class="${cls(g)}">${g>=0?'+':''}${eur(g)}</span></div></div>`}).join('');
 function renderCar(){
-  if(!(vCta in NCTA))vCta='';pintaChips('cChips');
+  if(!ctas().includes(vCta))vCta='';pintaChips('cChips');
   const K=cta(vCta),r=resumen(vCta),val=valorCta(vCta),ganTot=val-K.depositos,cfdV=val-r.capital;
   $('hero').innerHTML=`<div class="between"><h3 style="color:#b9cde0">${vCta?esc(NCTA[vCta]):'Valor de la cuenta'}</h3><span class="small" style="color:#b9cde0">desde ${fDia(K.inicio)}</span></div>
     <div class="big num">${eur(val)}</div>
     <div class="num ${cls(ganTot)}" style="font-weight:700">${ganTot>=0?'+':''}${eur(ganTot)} (${pct(ganTot*100/(K.depositos||1))}) en total</div>
-    <div class="kpis"><div><span>Hoy</span><b class="${cls(r.dia)}">${r.dia>=0?'+':''}${eur(r.dia)}</b></div><div><span>Disponible</span><b>${eur(r.disponible)}</b></div><div><span>Invertido</span><b>${eur(r.largo)}</b></div></div>
+    <div class="kpis"><div><span>${K.fija?'Última sesión':'Hoy'}</span><b class="${cls(r.dia)}">${r.dia>=0?'+':''}${eur(r.dia)}</b></div><div><span>Disponible</span><b>${eur(r.disponible)}</b></div><div><span>Invertido</span><b>${eur(r.largo)}</b></div></div>
     ${r.reservado?`<div class="small" style="color:#b9cde0;margin-top:8px">${eur(r.reservado)} reservados para órdenes de compra pendientes.</div>`:''}${cfdV?`<div class="small" style="color:#b9cde0;margin-top:8px">Incluye ${eur(cfdV)} de su cuenta de cortos.</div>`:''}`;
   $('posCard').innerHTML=`<div class="between"><h2>Posiciones</h2><span class="mut small">${Object.keys(K.pos).length+cortosDe(vCta).length}</span></div>`+(filasPos(vCta)+filasCfd(vCta)||`<div class="vacio">${vCta?esc(NCTA[vCta])+' no tiene posiciones todavía.':'Aún no tienes posiciones.<br>Busca un valor en <b>Mercado</b> y cómpralo.'}</div>`);
 }
@@ -827,7 +853,7 @@ const AYUDA={mercado:'Se ejecuta al precio del momento. Si el mercado está cerr
   stop:'Se activa cuando el precio toca el nivel y entonces se ejecuta a mercado. Sirve para cortar pérdidas o para entrar en una rotura.',
   stoplim:'Al tocar el nivel de activación se convierte en una orden limitada a tu precio límite. Protege del deslizamiento, pero puede quedarse sin ejecutar.',
   trailing:'Sigue al precio a la distancia que marques. Para vender: sube con el precio y salta si cae esa distancia desde el máximo.'};
-function abrirOrden(sym,lado){const i=S.info[sym]||{},con=ctas().filter(c=>c&&cantidad(sym,c)>0);O={sym,lado,uni:'acc',val:'gtc',con,vende:con.includes(vCta)?vCta:cantidad(sym)>0||!con.length?'':con[0]};O.cta=lado==='venta'?O.vende:'';
+function abrirOrden(sym,lado){const i=S.info[sym]||{},con=propias().filter(c=>c&&cantidad(sym,c)>0);O={sym,lado,uni:'acc',val:'gtc',con,vende:con.includes(vCta)?vCta:cantidad(sym)>0||!con.length?'':con[0]};O.cta=lado==='venta'?O.vende:'';
   $('oCta').innerHTML=['',...con].map(c=>`<option value="${c}">${esc(NCTA[c])}</option>`).join('');$('oCta').value=O.vende;
   $('oSym').textContent=sym;$('oNom').textContent=i.nombre||'';$('oPx').innerHTML=i.precio!=null?money(i.precio,i.mon):'';
   ['oCant','oLim','oStop','oSL','oTP','oNota','pPrecio'].forEach(id=>$(id).value='');$('oTrail').value=8;$('oMet').innerHTML='<option value="">Sin método</option>'+metodos().map(m=>`<option value="${m.id}">${esc(m.nombre)}</option>`).join('');$('pFecha').value='';$('oTipo').value='mercado';
@@ -949,7 +975,7 @@ const BENCH=[['^GSPC','S&P 500'],['^IBEX','IBEX 35'],['^STOXX50E','Euro Stoxx 50
 async function renderRes(){
   $('bench').innerHTML=BENCH.map(([s,n])=>`<option value="${s}"${s===S.cfg.bench?' selected':''}>${n}</option>`).join('');
   // Estadísticas de la cuenta elegida
-  if(!(vCta in NCTA))vCta='';pintaChips('rChips');pintaCarrera();const K=cta(vCta),movs=S.movs.filter(m=>de(m,vCta));
+  if(!ctas().includes(vCta))vCta='';pintaChips('rChips');pintaCarrera();const K=cta(vCta),movs=movsDe(vCta);
   $('resTit').textContent=(vCta?NCTA[vCta]:'Tu cartera')+' frente al índice';
   const ventas=movs.filter(m=>m.pl!=null),gan=ventas.filter(m=>m.pl>0),per=ventas.filter(m=>m.pl<=0);
   const sum=a=>a.reduce((s,m)=>s+m.pl,0),val=valorCta(vCta),rent=(val-K.depositos)*100/(K.depositos||1);
@@ -1027,13 +1053,14 @@ $('bAct').onclick=()=>actualizar(true);
 <script src="cortos.js"></script>
 <script src="vista-cortos.js"></script>
 <script src="vista-motores.js"></script>
+<script src="cuenta-auto.js"></script>
 <script src="carrera.js"></script>
 <script src="modulo.js"></script>
 <script src="extras.js"></script>
 <script>
 /* ================= Arranque ================= */
 load();
-{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('Nuevo: riesgo abierto en Cartera; mapa de calor y comparador en Mercado'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
+{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('Sistema ya elige y opera solo. Míralo en su pestaña'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
 if(!S.hist.length)foto();cargarModulo();renderAll();pintaEstado();
 actualizar(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(S.ult||0)>2*6e4)actualizar(false)});

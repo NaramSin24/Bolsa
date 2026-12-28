@@ -18,4 +18,8 @@ const reglas=cfg=>FILTROS.filter(([k])=>cfg[k]!==''&&cfg[k]!=null&&!isNaN(cfg[k]
 function filtrar(filas,cfg){const rs=reglas(cfg),ok=[],solo={};
   for(const f of filas){const falla=rs.filter(([,fn])=>!fn(f));if(!falla.length)ok.push(f);else if(falla.length===1)solo[falla[0][0]]=(solo[falla[0][0]]||0)+1}
   ok.sort((a,b)=>b.mom-a.mom);return{ok,solo:Object.entries(solo).sort((a,b)=>b[1]-a[1])}}
-if(typeof module!=='undefined')module.exports={FILTROS,filtrosSistema,filtrar};
+/* Señales de compra de un cierre para la cuenta de Sistema: rompieron con volumen y pasan los filtros. No exige ROIC ni años seguidos
+   creciendo, porque con ellos casi no habría operaciones, pero las que cumplen esos años van primero */
+function senales(filas){const anos=FILTROS.find(x=>x[0]==='a')[2],si=f=>f.a!=null&&f.a>=anos?1:0;
+  return filtrar(filas.filter(f=>f.rompe&&(f.p-f.stop)/f.p<=0.08),Object.assign(filtrosSistema(),{roic:'',a:'',bajo:'',stop:'',apto:false})).ok.sort((x,y)=>si(y)-si(x)||y.mom-x.mom)}
+if(typeof module!=='undefined')module.exports={FILTROS,filtrosSistema,filtrar,senales};

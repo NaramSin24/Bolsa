@@ -6,17 +6,18 @@ function disparoStop(o){
   if(o.tipo==='stop'||o.tipo==='stoplim')return o.stop;
   if(o.tipo==='trailing'){const ref=o.ext||(S.info[o.sym]||{}).precio;return ref?ref*(o.lado==='venta'?1-o.trail/100:1+o.trail/100):null}
   return null}
+// La cuenta automática (p.r, p.stop) no tiene órdenes: lleva su stop y vale lo del último cierre
 function riesgoAbierto(c){
   let riesgo=0,sin=0;const filas=[];
   for(const p of Object.values(cta(c).pos)){
     const q=cantidad(p.sym,c);if(!q)continue;
-    const px=(S.info[p.sym]||{}).precio??p.ult,largo=q>0,lado=largo?'venta':'compra';
-    const stops=S.ordenes.filter(o=>de(o,c)&&o.sym===p.sym&&o.estado==='pendiente'&&o.lado===lado)
+    const px=(p.r?null:(S.info[p.sym]||{}).precio)??p.ult,largo=q>0,lado=largo?'venta':'compra';
+    const stops=p.stop?[{q:Math.abs(q),px:p.stop}]:S.ordenes.filter(o=>de(o,c)&&o.sym===p.sym&&o.estado==='pendiente'&&o.lado===lado)
       .map(o=>({q:o.q,px:disparoStop(o)})).filter(x=>x.px>0).sort((a,b)=>largo?b.px-a.px:a.px-b.px);
     let resto=Math.abs(q),perdida=0,nivel=null;
     for(const s of stops){const u=Math.min(resto,s.q);if(u<=0)break;
-      perdida+=aEUR(u*Math.max(0,largo?px-s.px:s.px-px),p.mon);resto-=u;if(nivel==null)nivel=s.px}
-    const descubierto=resto>1e-9?aEUR(resto*px,p.mon):0;
+      perdida+=aEUR(u*Math.max(0,largo?px-s.px:s.px-px),p.mon,p.r);resto-=u;if(nivel==null)nivel=s.px}
+    const descubierto=resto>1e-9?aEUR(resto*px,p.mon,p.r):0;
     riesgo+=perdida;sin+=descubierto;
     filas.push({sym:p.sym,mon:p.mon,nivel,perdida,descubierto,parcial:resto>1e-9&&nivel!=null})}
   return{riesgo,sin,filas:filas.sort((a,b)=>b.descubierto-a.descubierto||b.perdida-a.perdida)}}

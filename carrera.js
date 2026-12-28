@@ -1,12 +1,12 @@
 /* La clasificación: cada sistema con 10.000 € desde el mismo día, todo en euros y con las mismas comisiones */
-const COLOR={sp:'#f0b429',motores:'#3b9eff',sistema:'#26c281',metodo:'#c77dff',cortos:'#ef5350','':'#8aa0b3'};
+const COLOR={sp:'#f0b429',motores:'#3b9eff',auto:'#26c281',sistema:'#a5d66b',metodo:'#c77dff',cortos:'#ef5350','':'#8aa0b3'};
 let carC=null;
 /* Día de salida (d) y última sesión de Nueva York ya cerrada en ese momento (b): todos parten de ahí con 10.000 € */
 const salida=()=>{const n=new Date().toLocaleString('sv-SE',{timeZone:'America/New_York'});return{d:hoyISO(),b:new Date(Date.parse(n.slice(0,10))-(+n.slice(11,13)<16?864e5:0)).toISOString().slice(0,10)}};
 /* Una sola vez: lo que Sistema y el módulo ya tuvieran en tu cartera pasa a su cuenta, con el dinero que costó */
 function separaCuentas(){
   if(S.sep)return;S.sep=1;S.carrera=salida();
-  const lar=(S.priv||{}).largos||{},sp=(S.sis||{}).pos||{},x=cfdMod();
+  const lar=(S.priv||{}).largos||{},sp=(S.sis||{}).pos||{},x=cfdMod(); // las de Sistema pasan a «Sistema a mano»
   if(x&&!Object.keys(x.pos||{}).length&&!(x.cerradas||[]).length){S.priv.listaC=x.lista;delete S.priv.cortos} // sin estrenar: el módulo la crea de nuevo con la parte que toque de los 10.000 €
   for(const o of S.ordenes)if(!o.cta)o.cta=o.met==='sistema'?'sistema':o.ev||o.cierra&&lar[o.sym]?'metodo':undefined;
   for(const [sym,p] of Object.entries(S.pos)){
@@ -28,6 +28,7 @@ function deMercado(j,b){
 function participantes(j){
   const {d:d0,b}=S.carrera||(S.carrera=salida()),L=[],m=deMercado(j,b),ini=[m?m.sp[0][0]:b,CAP_SIS];
   for(const c of ctas()){
+    if(c==='auto'){if(!aut)continue;const p=pistaAuto(b),n=aut.pend.length;L.push({id:c,n:NCTA[c],h:[ini,...p],pos:aut.pos.length,ven:aut.ops.filter(o=>o.t==='v'&&o.f>b).map(o=>o.g),nota:n?`compra ${n} ${n>1?'valores':'valor'} al abrir`:''});continue}
     const K=cta(c),h=K.hist.filter(x=>x.d>=d0),movs=S.movs.filter(x=>de(x,c)&&x.t>=Date.parse(d0)),ven=movs.filter(x=>x.pl!=null).map(x=>x.pl);let pos=Object.keys(K.pos).length,p;
     if(c){p=[ini,...h.map(x=>[x.d,x.v])];p.push([hoyISO(),valorCta(c)]);const x=c==='metodo'&&cfdMod();if(x){pos+=Object.keys(x.pos).length;ven.push(...x.cerradas.filter(o=>o.sal>=Date.parse(d0)).map(o=>o.eur))}}
     else{ // tu cartera solo entra si has operado; no cuentan los ingresos ni las retiradas
@@ -40,20 +41,20 @@ function participantes(j){
   for(const x of L){const u=new Map(x.h);x.h=[...u].sort((a,b)=>a[0]<b[0]?-1:1);x.v=x.h[x.h.length-1][1]}
   return L.sort((a,b)=>b.v-a.v)}
 async function pintaCarrera(){
-  const j=await cargarMot();if(!$('vRes').classList.contains('on'))return;
+  const [j]=await Promise.all([cargarMot(),cargarAuto()]);if(!$('vRes').classList.contains('on'))return;
   const L=participantes(j),puesto=x=>1+L.filter(y=>!y.ref&&Math.round(y.v)>Math.round(x.v)).length; // los empates comparten puesto
   $('carLista').innerHTML=L.map(x=>{const g=(x.v/CAP_SIS-1)*100,gan=(x.ven||[]).filter(v=>v>0).length;
-    const sub=x.ref?'referencia, con dividendos':[x.pos?x.pos+(x.pos>1?' posiciones':' posición'):x.nota||'en efectivo',x.ven.length?`${x.ven.length} cerrada${x.ven.length>1?'s':''}, ${Math.round(gan*100/x.ven.length)} % con ganancia`:''].filter(Boolean).join(' · ');
+    const sub=x.ref?'referencia, con dividendos':[x.pos?x.pos+(x.pos>1?' posiciones':' posición'):x.nota||'en efectivo',x.ven.length?`${x.ven.length} cerrada${x.ven.length>1?'s':''}, ${Math.round(gan*100/x.ven.length)} % ganan`:''].filter(Boolean).join(' · ');
     return`<div class="it" data-ir="${x.id}"><div style="width:22px;text-align:center;font-weight:800;color:${COLOR[x.id]}">${x.ref?'–':puesto(x)}</div><div class="tx"><b>${esc(x.n)}</b><span>${esc(sub)}</span></div><div class="vl"><b>${eur(x.v,0)}</b><span class="${cls(Math.round(g*10))}">${pct(g,1)}</span></div></div>`}).join('');
-  $('carNota').innerHTML=`Desde el ${fDia(S.carrera.d+'T12:00:00')}, con 10.000 € cada uno, en euros y con las comisiones de Ajustes. Motores y el S&P 500 se actualizan al cierre de cada sesión y cobran los dividendos sin retención.`+(j&&j.mercado?'':' <span class="warn">No llegan los datos de Motores ni del S&P 500.</span>');
+  $('carNota').innerHTML=`Desde el ${fDia(S.carrera.d+'T12:00:00')}, con 10.000 € cada uno, en euros y con las comisiones de Ajustes. Sistema, Motores y el S&P 500 se actualizan al cierre de cada sesión; estos dos últimos cobran los dividendos sin retención.`+(j&&j.mercado?'':' <span class="warn">No llegan los datos de Motores ni del S&P 500.</span>');
   if(carC){carC.remove();carC=null}$('carGraf').style.display='none';$('carLey').innerHTML='';
   if(!L.some(x=>x.h.length>2)||!L.some(x=>x.h.some(p=>Math.abs(p[1]-CAP_SIS)>=1))){$('carLey').textContent='El gráfico aparecerá tras la primera sesión.';return}
   $('carGraf').style.display='block';$('carGraf').innerHTML='';
   carC=LightweightCharts.createChart($('carGraf'),{height:230,layout:{background:{type:'solid',color:'transparent'},textColor:'#8aa0b3',fontSize:11},grid:{vertLines:{color:'#1c2f40'},horzLines:{color:'#1c2f40'}},rightPriceScale:{borderColor:'#24394c'},timeScale:{borderColor:'#24394c'},handleScroll:{vertTouchDrag:false},localization:{locale:'es-ES',priceFormatter:p=>Math.round(p).toLocaleString('es-ES',{useGrouping:'always'})}});
   for(const x of L)carC.addLineSeries({color:COLOR[x.id],lineWidth:x.ref?1.5:2,lineStyle:x.ref?2:0,priceLineVisible:false,lastValueVisible:false}).setData(x.h.map(([time,value])=>({time,value})));
   carC.timeScale().fitContent();$('carLey').innerHTML=L.map(x=>`<span><i style="background:${COLOR[x.id]}"></i>${esc(x.n)}</span>`).join('')}
-$('carLista').onclick=e=>{const it=e.target.closest('.it');if(!it)return;const c=it.dataset.ir;if(c==='sp')return abrirGrafico('^GSPC');if(c==='motores')return show('vMot');if(c==='cortos')return show('vCor');vCta=c;show('vCar')};
-$('carReset').onclick=()=>{if(!confirm('¿Empezar de cero? Todos los sistemas vuelven a 10.000 € y se borran sus posiciones y operaciones. Motores sigue su curso y se compara desde hoy. Tu cartera, tus listas y tus ajustes no cambian.'))return;
+$('carLista').onclick=e=>{const it=e.target.closest('.it');if(!it)return;const c=it.dataset.ir;if(c==='sp')return abrirGrafico('^GSPC');if(c==='motores')return show('vMot');if(c==='auto')return show('vMet');if(c==='cortos')return show('vCor');vCta=c;show('vCar')};
+$('carReset').onclick=()=>{if(!confirm('¿Empezar de cero? Todos los sistemas vuelven a 10.000 € y se borran sus posiciones y operaciones. Sistema y Motores siguen su curso y se comparan desde hoy. Tu cartera, tus listas y tus ajustes no cambian.'))return;
   S.cuentas={};S.ordenes=S.ordenes.filter(o=>!o.cta);S.movs=S.movs.filter(m=>!m.cta);for(const k of Object.keys(S.eventos))if(/^\w{2,}:[sd]:/.test(k))delete S.eventos[k];
   if(S.sis)Object.assign(S.sis,{pos:{},cerradas:[]});const x=cfdMod();if(S.priv)S.priv.largos={};if(x)Object.assign(x,{pos:{},cerradas:[],caja:x.ini});
   if(S.cortos)Object.assign(S.cortos,{pos:{},cerradas:[],caja:CORTO0.capital,hist:[]});

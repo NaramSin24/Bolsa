@@ -1,13 +1,15 @@
-/* Sistema CANSLIM-Momentum: lista semanal, vigilancia, gestión automática, ranking y prueba */
+/* Sistema CANSLIM-Momentum: la cuenta que opera sola (cuenta-auto.js) y, a mano, lista semanal, vigilancia, gestión, ranking y prueba.
+   Lo elegido a mano va a la cuenta 'sistema', «Sistema a mano» */
 const sis=()=>{const s=S.sis||(S.sis={});s.lista||(s.lista=[]);s.pos||(s.pos={});s.cerradas||(s.cerradas=[]);return s};
 const CHECK=[['c','C · BPA trimestral +20 %'],['a','A · BPA anual creciendo 5 años'],['n','N · Catalizador nuevo'],['sd','S · Volumen seco en la base'],['l','L · Líder, fuerza relativa > 80'],['i','I · Fondos entrando'],['roic','ROIC > 25 % (Greenblatt)'],['z','Zacks Rank 1 o 2'],['base','Base válida: copa con asa, doble suelo o plana']];
 const conGmt=(r,bs)=>{const g=(r.meta&&r.meta.gmtoffset)||0;bs.forEach(b=>b.gmt=g);return bs};
-async function diarias(sym,desde){const r=await chart(sym,'interval=1d&period1='+Math.floor(desde)+'&period2='+Math.floor(Date.now()/1000));if(!r)return null;
+async function diarias(sym,desde){const r=await chart(sym,'interval=1d&events=split&period1='+Math.floor(desde)+'&period2='+Math.floor(Date.now()/1000));if(!r)return null;
   const bs=conGmt(r,barras(r)),tp=r.meta&&r.meta.currentTradingPeriod&&r.meta.currentTradingPeriod.regular;
   // la vela de hoy no cuenta hasta que cierra el mercado
   const u=bs[bs.length-1];let hoy=null;if(u&&tp&&Date.now()/1000<tp.end&&u.t>=tp.start-3600)hoy=bs.pop();
   return{r,bs,hoy}}
 async function mirarRegimen(forzar){const s=sis();if(!forzar&&s.reg&&Date.now()-s.reg.t<3*36e5)return s.reg;
+  try{const j=await cargarScan();if(j.spy&&Date.now()-Date.parse(j.fecha)<5*864e5)return s.reg={t:Date.now(),c:j.spy.c,m:j.spy.m,alcista:j.alcista}}catch(e){} // lo calcula la tarea nocturna
   const d=await diarias('SPY',Date.now()/1000-420*86400);if(!d||d.bs.length<200)return s.reg||null;
   const i=d.bs.length-1,m=mediaC(d.bs,i,200);return s.reg={t:Date.now(),c:d.bs[i].c,m,alcista:d.bs[i].c>m}}
 function sisEjecutada(o,precio,t){ // llamada tras ejecutar una compra del sistema
@@ -118,13 +120,13 @@ const pruebaSis=()=>conBloqueo('sBtn','sRes',async aviso=>{
     (r.ops.length<30?`<div class="aviso">Solo ${r.ops.length} operaciones: muy pocas para juzgar el sistema (mínimo 30).</div>`:'')+(sin.length?`<div class="aviso">Sin datos: ${esc(sin.join(', '))}</div>`:'')+
     '<p class="mut small">Es el esqueleto mecánico: mercado, momentum, cierre sobre el máximo de 35 días con volumen, entrada al día siguiente, stop máximo del 8 % y salidas. No puede probar CAN SLIM, Zacks ni la forma de la base. Además elegir hoy los valores infla el resultado (sesgo de supervivencia). Sin dividendos, divisa al cambio de hoy.</p>'});
 async function renderSis(){
-  const s=sis(),k=resumen('sistema'),kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`,np=Object.keys(cta('sistema').pos).length,gt=(k.capital/cta('sistema').depositos-1)*100;
-  $('gCta').innerHTML=`<h2>Cuenta de Sistema</h2><div class="mt">${kv('Valor',eur(k.capital))+kv('Resultado',`<span class="${cls(gt)}">${pct(gt)}</span>`)+kv('Efectivo disponible',eur(k.disponible))}</div>${np?filasPos('sistema'):'<p class="mut small" style="margin:8px 0 0">Sin posiciones todavía.</p>'}`;
-  $('wLista').innerHTML=s.lista.length?s.lista.map(f=>{const ok=CHECK.filter(([k])=>f.check[k]).length;return`<div class="it" data-w="${f.id}"><div class="tx"><b>${esc(f.sym)}${s.pos[f.sym]?'<span class="tag c">EN CARTERA</span>':''}</b><span>pivote ${n2(f.pivot)} · stop ${n2(f.stop)} · ${f.usada&&f.motivo?'descartada: '+f.motivo:f.usada?'ya usada':f.caduca<hoyISO()?'caducada':'hasta '+f.caduca.slice(8)+'/'+f.caduca.slice(5,7)} · ${ok}/${CHECK.length} ✓</span></div><button class="sm fit ${f.desde?'':'pri'}" data-op="${f.id}">${f.desde?'Parar':'Vigilar'}</button></div>`}).join(''):'<div class="vacio">Añade los candidatos de la semana (máximo 6).</div>';
+  const s=sis();pintaAuto();cargarAuto().then(()=>{if($('vMet').classList.contains('on'))pintaAuto()});
+  if(enUso('sistema')){const v=valorCta('sistema'),g=(v/CAP_SIS-1)*100;$('wCta').innerHTML=`Va en <b>${eur(v)}</b> (<span class="${cls(Math.round(g*100))}">${pct(g)}</span>).`}else $('wCta').textContent='';
+  $('wLista').innerHTML=s.lista.length?s.lista.map(f=>{const ok=CHECK.filter(([k])=>f.check[k]).length;return`<div class="it" data-w="${f.id}"><div class="tx"><b>${esc(f.sym)}${s.pos[f.sym]?'<span class="tag c">EN CARTERA</span>':''}</b><span>pivote ${n2(f.pivot)} · stop ${n2(f.stop)} · ${f.usada&&f.motivo?'descartada: '+f.motivo:f.usada?'ya usada':f.caduca<hoyISO()?'caducada':'hasta '+f.caduca.slice(8)+'/'+f.caduca.slice(5,7)} · ${ok}/${CHECK.length} ✓</span></div><button class="sm fit ${f.desde?'':'pri'}" data-op="${f.id}">${f.desde?'Parar':'Vigilar'}</button></div>`}).join(''):'<div class="mut small" style="padding:10px 0 0">Lista vacía (admite 6 valores).</div>';
   if(!$('rSyms').value)$('rSyms').value=s.universo||S.watch.filter(x=>!/^\^|=/.test(x)).join(', ');
   if(!$('bqFil').children.length)pintaFiltros();
-  const c=s.cerradas,r=c.length?c.reduce((a,x)=>a+x.r,0)/c.length:0;
-  $('dRes').innerHTML=c.length?`<div class="kv"><span>Expectancy</span><b class="${cls(r)}">${n2(r)} R en ${c.length} operaciones</b></div><table><tr><th>Valor</th><th class="r">R</th><th>Salida</th></tr>`+c.slice(-20).reverse().map(x=>`<tr><td>${esc(x.sym)}</td><td class="r ${cls(x.r)}">${n2(x.r)}</td><td class="small">${x.motivo==='manual'?'<span class="warn">manual: ¿sistema o emoción?</span>':esc(x.motivo)}</td></tr>`).join('')+'</table>'+(c.length<30?'<p class="mut small">Hasta las 30 operaciones no saques conclusiones.</p>':''):'<div class="mut small">Aquí aparecerá cada operación cerrada en R.</div>';
+  const c=[...autM.map((m,i)=>[m,aut.ops[i]]).filter(([m])=>m.tipo==='venta').map(([m,o])=>({sym:m.sym,r:o.r,motivo:o.m,sal:m.t})),...s.cerradas.map(x=>Object.assign({mano:1},x))].sort((a,b)=>a.sal-b.sal),r=c.length?c.reduce((a,x)=>a+x.r,0)/c.length:0;
+  $('dRes').innerHTML=c.length?`<div class="kv"><span>Expectancy</span><b class="${cls(r)}">${n2(r)} R en ${c.length} operaciones</b></div><table><tr><th>Valor</th><th class="r">R</th><th>Salida</th></tr>`+c.slice(-20).reverse().map(x=>`<tr><td>${esc(x.sym)}${x.mano?' <span class="mut small">a mano</span>':''}</td><td class="r ${cls(x.r)}">${n2(x.r)}</td><td class="small">${x.motivo==='manual'?'<span class="warn">manual: ¿sistema o emoción?</span>':esc(x.motivo)}</td></tr>`).join('')+'</table>'+(c.length<30?'<p class="mut small">Hasta las 30 operaciones no saques conclusiones.</p>':''):'<div class="mut small">Aquí aparecerá cada operación cerrada en R.</div>';
   const pinta=g=>$('gReg').innerHTML=g?`<div class="between"><h2>Mercado ${g.alcista?'<span class="up">alcista</span>':'<span class="down">defensivo</span>'}</h2></div><p class="mut small" style="margin:6px 0 0">SPY ${n2(g.c)} · media de 200 ${n2(g.m)}. ${g.alcista?'Se pueden abrir posiciones.':'No se abren posiciones nuevas.'}</p>`:'<p class="mut small">Comprobando el mercado…</p>';
   pinta(s.reg);const g=await mirarRegimen();if(g)pinta(g);else if(!s.reg)$('gReg').innerHTML='<p class="mut small">No llega SPY ahora mismo.</p>'}
 $('wNuevo').onclick=()=>editarFila();$('wClose').onclick=()=>$('wModal').classList.remove('on');$('wGuardar').onclick=guardarFila;

@@ -42,7 +42,11 @@ jobs:
         run: node scan/escanear.js
         env:
           SALIDA: ${{ github.workspace }}/pub/scan.json
-      # Si una de las dos partes falla, la otra se publica igual y la tarea sale en rojo
+          SENALES: ${{ runner.temp }}/senales.json
+      # Si una de las partes falla, las otras se publican igual y la tarea sale en rojo
+      - name: Cuenta de Sistema (si hoy falla, mañana se pone al día)
+        if: ${{ success() }}
+        run: node scan/auto.js "$PUB" "$RUNNER_TEMP/senales.json"
       - name: Tres Motores
         if: ${{ !cancelled() && steps.previo.outcome == 'success' }}
         run: node scan/motores.js "$PUB"

@@ -5,6 +5,14 @@ const ordMod=()=>{const a=S.ordenes.filter(o=>de(o,CTA_MOD));a.push=(...x)=>{for
 const vistaMod=new Proxy({},{
   get:(_,k)=>k==='cash'?cta(CTA_MOD).cash+valorCfd(cfdMod()):k==='pos'?cta(CTA_MOD).pos:k==='ordenes'?ordMod():k==='cfg'?Object.assign({},S.cfg,{capital:CAP_SIS}):S[k],
   set:(_,k,v)=>{if(k==='cash'||k==='pos')cta(CTA_MOD)[k]=v;else S[k]=v;return true},deleteProperty:(_,k)=>delete S[k]});
+/* Velas mensuales y semanales que publica la tarea nocturna (velas.json) para que un módulo pueda elegir valores sin pedirlos uno a uno.
+   {fecha,alcista,v:{símbolo:{n,p,mom,d,mes(),sem()}}} */
+let velasM=null;
+async function velasNoche(){
+  if(velasM&&Date.now()-velasM.t0<2*36e5)return velasM;
+  const r=await fetch('https://raw.githubusercontent.com/NaramSin24/Bolsa/datos/velas.json?_='+Math.floor(Date.now()/6e5),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
+  const vela=a=>()=>{const o=[];for(let i=0;i<a.length;i+=6)o.push({t:a[i]*86400,o:a[i+1],h:a[i+2],l:a[i+3],c:a[i+4],v:a[i+5]*1000});return o};
+  return velasM={t0:Date.now(),fecha:j.fecha,alcista:j.alcista,v:Object.fromEntries(Object.entries(j.v).map(([s,x])=>[s,{n:x.n,p:x.p,mom:x.mom,d:x.d,mes:vela(x.m),sem:vela(x.w)}]))}}
 function ejecutaModulo(code){NCTA[CTA_MOD]='Método';
   try{new Function('S','cantidad','posDe','resumen',code)(vistaMod,s=>cantidad(s,CTA_MOD),s=>posDe(s,CTA_MOD),()=>resumen(CTA_MOD));if(window.PRIV&&PRIV.limites)PRIV.limites();cta(CTA_MOD);return true} // deja repartido su dinero desde el principio
   catch(e){delete NCTA[CTA_MOD];console.log(e);toast('El módulo ha fallado: '+e.message,1);return false}}

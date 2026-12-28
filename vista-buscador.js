@@ -9,7 +9,7 @@ function leerFiltros(){const c={};$('bqFil').querySelectorAll('input').forEach(e
 async function cargarScan(){
   if(scan&&Date.now()-scan.t<30*6e4)return scan;
   const r=await fetch(SCAN_URL+'?_='+Math.floor(Date.now()/6e5),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
-  return scan={t:Date.now(),fecha:j.fecha,filas:j.filas.map(x=>Object.fromEntries(j.campos.map((c,i)=>[c,x[i]])))}}
+  return scan={t:Date.now(),fecha:j.fecha,alcista:j.alcista,spy:j.spy,filas:j.filas.map(x=>Object.fromEntries(j.campos.map((c,i)=>[c,x[i]])))}}
 const opc=(v,s='')=>v==null?'—':Math.round(v)+s;
 function pintaRes(){
   const {ok,solo}=filtrar(scan.filas,filtrosAct()),viejo=Date.now()-Date.parse(scan.fecha)>5*864e5;
