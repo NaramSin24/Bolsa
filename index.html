@@ -692,7 +692,7 @@ async function actualizar(manual){
   const syms=[...new Set([...todasPos().map(p=>p.sym),...S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.sym),...S.alertas.filter(a=>a.on).map(a=>a.sym),...(verMer?[...S.watch,...IND.map(x=>x[0])]:[])])]
     .filter(s=>!S.info[s]||Date.now()-(S.info[s].act||0)>45e3);
   let ok=0;const cola=[...syms];
-  await Promise.all([cargarAuto(manual),cargarNov(manual),cargarMot(),cargarReb(),...[1,2,3,4].map(async()=>{while(cola.length){const s=cola.shift();if(await cotizar(s))ok++}})]);
+  await Promise.all([cargarAuto(manual).then(pintaPermisos),cargarNov(manual).then(pintaNov),cargarMot(),cargarReb(),...[1,2,3,4].map(async()=>{while(cola.length){const s=cola.shift();if(await cotizar(s))ok++}})]);
   for(const m of new Set(todasPos().map(p=>p.mon).concat(S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.mon))))await tasa(m);
   let ej=0,ev=0;try{ponFondo()}catch(e){console.log(e)}try{ej=await revisarOrdenes()}catch(e){console.log(e)}try{ev=await revisarEventos()}catch(e){console.log(e)}
   try{ej+=await gestionSistema();if(await buscarEntradas()){ej+=await revisarOrdenes();ej+=await gestionSistema()}}catch(e){console.log(e)}
