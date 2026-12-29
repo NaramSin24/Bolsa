@@ -22,7 +22,7 @@ function vende(E,p,px,f,eur,motivo){px=r4(px*(1-SLIP));const v=p.q*px/eur,neto=v
 function sesionCuenta(E,x,velas,div,sp,c=S.SIS0){
   const {f,eur,sen}=x,sig=nd(x.para),crece=k=>{const a=E.efe;E.efe*=k;E.fondo.g+=E.efe-a};
   if(E.fondo)crece((sp.o+sp.div)/sp.a*E.eur/eur*(1-FONDO/252));
-  const dicho=(t,s)=>((E.prop?E.prop.lista:[]).find(y=>y.t===t&&y.s===s)||{}).r,POR={no:'dijiste que no',tarde:'no abriste la app a tiempo'},sin=r=>POR[r]||'sin tu permiso',mal=[];
+  const dicho=(t,s)=>((E.prop?E.prop.lista:[]).find(y=>y.t===t&&y.s===s)||{}).r,POR={no:'dijiste que no',tarde:'no se te pudo preguntar a tiempo'},sin=r=>POR[r]||'sin tu permiso',mal=[];
   for(const p of E.pos){const x=velas(p.s);if(!x)continue;
     if(p.uf){const j=x.bs.findIndex(b=>S.dia(b)===nd(p.uf)),k=j>=0?x.bs[j].c/p.u:1; // si ha habido desdoblamiento, Yahoo ya ha cambiado los precios anteriores
       if(Math.abs(k-1)>0.02){p.px*=k;p.stop=r4(p.stop*k);p.u*=k;p.q=r4(p.q/k)}}
