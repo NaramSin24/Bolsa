@@ -28,7 +28,7 @@ function deMercado(j,b){
 function participantes(j){
   const {d:d0,b}=S.carrera||(S.carrera=salida()),L=[],m=deMercado(j,b),ini=[m?m.sp[0][0]:b,CAP_SIS];
   for(const c of ctas()){
-    if(c==='auto'){if(!aut)continue;const p=pistaAuto(b);L.push({id:c,n:NCTA[c],h:[ini,...p],pos:aut.pos.length,ven:aut.ops.filter(o=>o.t==='v'&&o.f>b).map(o=>o.g),nota:faltaAuto().length?'te pide permiso':aut.fondo?'todo en el fondo':''});continue}
+    if(c==='auto'){const a=aut||{pos:[],ops:[]};L.push({id:c,n:NCTA[c],h:[ini,...pistaAuto(b)],pos:a.pos.length,ven:a.ops.filter(o=>o.t==='v'&&o.f>b).map(o=>o.g),nota:faltaAuto().length?'te pide permiso':a.fondo?'todo en el fondo':''});continue}
     const K=cta(c),h=K.hist.filter(x=>x.d>=d0),movs=S.movs.filter(x=>de(x,c)&&x.t>=Date.parse(d0)),ven=movs.filter(x=>x.pl!=null).map(x=>x.pl);let pos=Object.keys(K.pos).length,p;
     if(c){p=[ini,...h.map(x=>[x.d,x.v])];p.push([hoyISO(),valorCta(c)]);const x=c==='metodo'&&cfdMod();if(x){pos+=Object.keys(x.pos).length;ven.push(...x.cerradas.filter(o=>o.sal>=Date.parse(d0)).map(o=>o.eur))}}
     else{ // tu cartera solo entra si has operado; no cuentan los ingresos ni las retiradas
@@ -55,8 +55,8 @@ async function pintaCarrera(){
   for(const x of L)carC.addLineSeries({color:COLOR[x.id],lineWidth:x.ref?1.5:2,lineStyle:x.ref?2:0,priceLineVisible:false,lastValueVisible:false}).setData(x.h.map(([time,value])=>({time,value})));
   carC.timeScale().fitContent();$('carLey').innerHTML=L.map(x=>`<span><i style="background:${COLOR[x.id]}"></i>${esc(x.n)}</span>`).join('')}
 $('carLista').onclick=e=>{const it=e.target.closest('.it');if(!it)return;const c=it.dataset.ir;if(c==='sp')return abrirGrafico('^GSPC');if(c==='motores')return show('vMot');if(c==='rebote')return show('vReb');if(c==='auto')return show('vMet');if(c==='cortos')return show('vCor');vCta=c;show('vCar')};
-$('carReset').onclick=()=>{if(!confirm('¿Empezar de cero? Todos los sistemas vuelven a 10.000 € y se borran sus posiciones y operaciones. Sistema, Motores y Rebote siguen su curso y se comparan desde hoy. Tu cartera, tus listas y tus ajustes no cambian.'))return;
+$('carReset').onclick=()=>{if(!confirm('¿Empezar de cero? Todos los sistemas vuelven a 10.000 € y se borran sus posiciones y operaciones. Motores y Rebote siguen su curso y se comparan desde hoy. Tu cartera, tus listas y tus ajustes no cambian.'))return;
   S.cuentas={};S.ordenes=S.ordenes.filter(o=>!o.cta);S.movs=S.movs.filter(m=>!m.cta);for(const k of Object.keys(S.eventos))if(/^\w{2,}:[sd]:/.test(k))delete S.eventos[k];
   if(S.sis)Object.assign(S.sis,{pos:{},cerradas:[]});const x=cfdMod();if(S.priv)S.priv.largos={};if(x)Object.assign(x,{pos:{},cerradas:[],caja:x.ini});
   if(S.cortos)Object.assign(S.cortos,{pos:{},cerradas:[],caja:CORTO0.capital,hist:[]});
-  S.carrera=salida();ponFondo();foto();save();renderAll();toast('Todos empiezan hoy con 10.000 €')};
+  S.carrera=salida();S.auto=MotorSis.nueva(S.carrera.b);leeAuto();cargarAuto(1).then(renderAll);ponFondo();foto();save();renderAll();toast('Todos empiezan hoy con 10.000 €')};

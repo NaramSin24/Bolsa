@@ -7,21 +7,20 @@ Cada sistema tiene su propia cuenta de 10.000 € y la clasificación de Resulta
 Cada noche GitHub Actions analiza las acciones de EE. UU. y publica el resultado en la rama `datos`:
 
 - `scan.json`: las métricas para el buscador.
-- `sistema.json`: la cuenta de Sistema. Propone comprar las rupturas de cada cierre en la apertura siguiente y no hace nada sin permiso.
+- `senales.json`: las rupturas de cada cierre y los precios que la app necesita para llevar la cuenta de Sistema. Propone comprarlas en la apertura siguiente y no hace nada sin permiso. `muestra.json` es una cuenta de prueba que solo sirve para el correo.
 - `motores.json`: la cartera de Tres Motores, un método de selección de acciones del S&P 500.
 - `rebote.json`: la cuenta de Rebote. Compra acciones fuertes tras una caída brusca, las vende al rebotar y opera sola, sin pedir permiso.
 - `velas.json` y `dias.json`: velas de los valores más cercanos a sus máximos o mínimos y las diez últimas sesiones de todos, para no depender de los intermediarios de precios.
 
 ## Permisos
 
-Sistema pregunta por correo antes de comprar o vender. Motores y Rebote no preguntan: llevan sus carteras ficticias solos. Cada aviso es una incidencia de este repositorio y su dueño contesta al correo con «sí», «no» o los números de las operaciones («sí 1»):
+Sistema y los módulos privados preguntan dentro de la app, con dos botones: «Autorizar» y «No». Motores y Rebote no preguntan: llevan sus carteras ficticias solos.
 
-- Vale la última respuesta que llegue antes de abrir la bolsa. Sin respuesta, no se hace nada.
-- Una respuesta que no se entiende deja todo sin autorizar.
+- La respuesta a Sistema se puede cambiar hasta que abre la bolsa. Sin respuesta, no se hace nada.
 - El permiso para comprar incluye el stop.
-- `permiso.yml` confirma cada respuesta y borra el original si trae firma o texto citado, porque la página es pública.
+- El correo de cada noche es una incidencia de este repositorio. Solo avisa: no hay que contestar.
 
-Los módulos privados piden permiso dentro de la app. El dinero que Sistema y el módulo no tienen en acciones sigue a un fondo del S&P 500.
+La cuenta de Sistema se guarda en el móvil. Si la app pasa días cerrada, al abrirla se pone al día con los precios de cada sesión. El dinero que Sistema y el módulo no tienen en acciones sigue a un fondo del S&P 500.
 
 ## Datos
 

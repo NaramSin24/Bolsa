@@ -1,4 +1,4 @@
-/* El dinero sin invertir de Método está en un fondo del S&P 500, como el de Sistema (que lo lleva scan/auto.js).
+/* El dinero sin invertir de Método está en un fondo del S&P 500, como el de Sistema (que lo lleva motor-sistema.js).
    Sigue la serie diaria de motores.json: [fecha, S&P 500 con dividendos, dólares por euro] */
 const FONDO_ANUAL=0.0027,ordenF=IBKR.fondoEUR; // gastos e impuestos sobre sus dividendos, al año, y lo que cuesta cada orden
 const serieF=()=>(mot&&mot.mercado)||[];

@@ -182,7 +182,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
       <details><summary class="small">Cambiar filtros</summary><div id="bqFil"></div></details>
       <button class="pri mt" id="bqBtn" style="width:100%">Buscar</button><div id="bqRes"></div></div>
     <div class="card"><h2>Avisos por correo</h2>
-      <p class="mut small" style="margin:6px 0">Cuando Sistema quiera comprar o vender, el correo te pedirá permiso: contesta <b>sí</b>, <b>no</b> o los números. Para recibir otra vez el último aviso: abre GitHub, toca <b>Run workflow</b> y confirma.</p>
+      <p class="mut small" style="margin:6px 0">El correo de la noche solo avisa: los permisos se dan aquí. Para recibir otra vez el último aviso: abre GitHub, toca <b>Run workflow</b> y confirma.</p>
       <a href="https://github.com/NaramSin24/Bolsa/actions/workflows/buscador.yml" target="_blank" rel="noopener"><button class="mt" style="width:100%">Reenviar último aviso</button></a></div>
     <div class="card"><h2>Momentum (Clenow)</h2>
       <label for="rSyms">Tu universo (hasta 30 valores)</label><textarea id="rSyms" autocapitalize="characters" placeholder="STX, MU, WDC, VRT"></textarea>
@@ -434,7 +434,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <script src="metodos.js"></script>
 <script src="sistema.js"></script>
 <script>
-const APP_VER='17 · 29 dic 2026';
+const APP_VER='18 · 29 dic 2026';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
@@ -456,7 +456,8 @@ const nuevo=()=>({cfg:JSON.parse(JSON.stringify(CFG0)),inicio:Date.now(),cash:CF
 let S=nuevo();
 function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.cfg){S=Object.assign(nuevo(),j);S.cfg=Object.assign(JSON.parse(JSON.stringify(CFG0)),j.cfg);S.cfg.com=Object.assign({},CFG0.com,j.cfg.com||{});
   if(!j.cfg.ib){S.cfg.com.modo='ibkr';S.cfg.fx=CFG0.fx}}}catch(e){}separaCuentas(); // hasta la versión 16 eran 1 € + 0,05 % y un 0,25 % de cambio
-  for(const o of S.ordenes)if(o.cta==='metodo'&&o.estado==='pendiente'&&o.lado==='compra'&&!o.cierra&&o.perm===undefined)o.perm=0} // hasta la versión 14 no pedía permiso
+  for(const o of S.ordenes)if(o.cta==='metodo'&&o.estado==='pendiente'&&o.lado==='compra'&&!o.cierra&&o.perm===undefined)o.perm=0; // hasta la versión 14 no pedía permiso
+  leeAuto()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('No se pudo guardar',1)}}
 
 /* ================= Red: Yahoo a través de intermediarios ================= */
@@ -534,7 +535,7 @@ function costes(sym,lado,q,precio,m,r){const v=aEUR(q*precio,m,r);const com=comi
   return{v,com,fx,itf,total:com+fx+itf}}
 
 /* ================= Posiciones (lotes FIFO, como Hacienda) ================= */
-/* Cada sistema tiene su dinero. '' es tu cartera y vive en S; 'auto' es Sistema, que lo lleva GitHub (cuenta-auto.js); las demás, en S.cuentas.
+/* Cada sistema tiene su dinero. '' es tu cartera y vive en S; 'auto' es Sistema y vive en S.auto (cuenta-auto.js); las demás, en S.cuentas.
    Órdenes y movimientos llevan su cuenta en .cta */
 const CAP_SIS=10000,NCTA={'':'Mi cartera',auto:'Sistema',sistema:'Sistema a mano'}; // el módulo privado añade la suya
 const cta=c=>{if(!c)return S;if(c==='auto')return cuentaAuto();const k=S.cuentas||(S.cuentas={}),K=k[c]||(k[c]={cash:CAP_SIS,depositos:CAP_SIS,pos:{},hist:[],inicio:Date.now()}),x=c==='metodo'&&cfdMod();
@@ -692,7 +693,7 @@ async function actualizar(manual){
   const syms=[...new Set([...todasPos().map(p=>p.sym),...S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.sym),...S.alertas.filter(a=>a.on).map(a=>a.sym),...(verMer?[...S.watch,...IND.map(x=>x[0])]:[])])]
     .filter(s=>!S.info[s]||Date.now()-(S.info[s].act||0)>45e3);
   let ok=0;const cola=[...syms];
-  await Promise.all([cargarAuto().then(()=>leePermiso(manual)),cargarMot(),cargarReb(),...[1,2,3,4].map(async()=>{while(cola.length){const s=cola.shift();if(await cotizar(s))ok++}})]);
+  await Promise.all([cargarAuto(manual),cargarMot(),cargarReb(),...[1,2,3,4].map(async()=>{while(cola.length){const s=cola.shift();if(await cotizar(s))ok++}})]);
   for(const m of new Set(todasPos().map(p=>p.mon).concat(S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.mon))))await tasa(m);
   let ej=0,ev=0;try{ponFondo()}catch(e){console.log(e)}try{ej=await revisarOrdenes()}catch(e){console.log(e)}try{ev=await revisarEventos()}catch(e){console.log(e)}
   try{ej+=await gestionSistema();if(await buscarEntradas()){ej+=await revisarOrdenes();ej+=await gestionSistema()}}catch(e){console.log(e)}
@@ -1056,7 +1057,7 @@ aj('cCap',t=>S.cfg.capital=num(t.value)||10000);aj('cMod',t=>S.cfg.com.modo=t.va
 aj('cFx',t=>S.cfg.fx=num(t.value));aj('cSlip',t=>S.cfg.slip=num(t.value));aj('cItf',t=>S.cfg.itf=t.checked);aj('cRet',t=>S.cfg.ret=num(t.value));aj('cFrac',t=>S.cfg.frac=t.checked);
 aj('cCorto',t=>{if(!t.checked&&Object.keys(S.pos).some(s=>cantidad(s)<0)){t.checked=true;return toast('Cierra antes tus posiciones en corto',1)}S.cfg.corto=t.checked});aj('cGar',t=>S.cfg.gar=num(t.value));aj('cPrest',t=>S.cfg.prest=num(t.value));
 $('reset').onclick=()=>{if(!confirm('¿Reiniciar tu cartera? Se borran sus posiciones, órdenes e historial y empiezas con '+eur(S.cfg.capital)+'. Las cuentas de los sistemas, tus ajustes, el seguimiento y las alertas no cambian.'))return;
-  const keep={cuentas:S.cuentas,sep:S.sep,carrera:S.carrera,ordenes:S.ordenes.filter(o=>o.cta),movs:S.movs.filter(m=>m.cta),eventos:S.eventos,cortos:S.cortos,motores:S.motores,priv:S.priv,sis:S.sis,metodos:S.metodos,cfg:S.cfg,watch:S.watch,alertas:S.alertas,info:S.info};S=Object.assign(nuevo(),keep);S.cash=S.depositos=S.cfg.capital;foto();save();renderAll();toast('Cuenta reiniciada')};
+  const keep={cuentas:S.cuentas,auto:S.auto,sep:S.sep,carrera:S.carrera,ordenes:S.ordenes.filter(o=>o.cta),movs:S.movs.filter(m=>m.cta),eventos:S.eventos,cortos:S.cortos,motores:S.motores,priv:S.priv,sis:S.sis,metodos:S.metodos,cfg:S.cfg,watch:S.watch,alertas:S.alertas,info:S.info};S=Object.assign(nuevo(),keep);S.cash=S.depositos=S.cfg.capital;foto();save();renderAll();toast('Cuenta reiniciada')};
 $('ingreso').onclick=()=>{$('mImp').value='';$('mModal').classList.add('on')};$('mClose').onclick=()=>$('mModal').classList.remove('on');
 $('mOk').onclick=()=>{const v=num($('mImp').value);if(!v)return;if(v<0&&-v>resumen().disponible)return toast('No tienes tanto disponible',1);S.cash+=v;S.depositos+=v;S.movs.push({id:nid('m'),t:Date.now(),tipo:v>0?'ingreso':'retirada',eur:v,nota:v>0?'Ingreso de dinero':'Retirada de dinero'});foto();save();$('mModal').classList.remove('on');renderAll();toast('Hecho')};
 $('bkExport').onclick=()=>descargar(new Blob([JSON.stringify({app:'bolsa',version:1,datos:S},null,1)],{type:'application/json'}),'bolsa-'+hoyISO()+'.json');
@@ -1090,6 +1091,7 @@ $('bAct').onclick=()=>actualizar(true);
 <script src="vista-motores.js"></script>
 <script src="vista-rebote.js"></script>
 <script src="permiso.js"></script>
+<script src="motor-sistema.js"></script>
 <script src="fondo.js"></script>
 <script src="vista-permisos.js"></script>
 <script src="cuenta-auto.js"></script>
@@ -1099,7 +1101,7 @@ $('bAct').onclick=()=>actualizar(true);
 <script>
 /* ================= Arranque ================= */
 load();
-{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('Comisiones de Interactive Brokers en todos los sistemas'),600);localStorage.setItem('bolsa_ver',APP_VER)}}
+{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('Sistema te pide permiso aquí, ya no por correo'),600);localStorage.setItem('bolsa_ver',APP_VER);localStorage.removeItem('bolsa_sistema')}} // hasta la versión 17 llevaba su cuenta GitHub
 if(!S.hist.length)foto();cargarModulo();renderAll();pintaEstado();
 actualizar(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(S.ult||0)>2*6e4)actualizar(false)});
