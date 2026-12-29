@@ -2,12 +2,12 @@ name: Buscador
 on:
   schedule:
     - cron: '17 22 * * 1-5'   # tras el cierre de Nueva York
-    - cron: '47 23 * * 1-5'   # de reserva, por si GitHub se retrasa o se la salta: repetirla no cambia nada ni manda otro correo
+    - cron: '47 23 * * 1-5'   # de reserva, por si GitHub se retrasa o se la salta: repetirla no cambia nada ni manda otro aviso
     - cron: '17 5 * * 2-6'
   workflow_dispatch:
     inputs:
-      reenviar:
-        description: 'Solo reenviar el último aviso por correo'
+      prueba:
+        description: 'Solo enviar una prueba, con el último aviso'
         type: boolean
         default: true
   push:
@@ -17,11 +17,11 @@ permissions:
   contents: write
   issues: write
 concurrency:
-  group: buscador-${{ inputs.reenviar }}
+  group: buscador-${{ inputs.prueba }}
   cancel-in-progress: true
 jobs:
   escanear:
-    if: ${{ !inputs.reenviar }}
+    if: ${{ !inputs.prueba }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -66,12 +66,16 @@ jobs:
           git config user.name "buscador" && git config user.email "actions@users.noreply.github.com"
           git add -A && git commit -qm "Datos del $(date -u +%F)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" datos
-      - name: Avisar por correo (mediante una incidencia de GitHub)
+      - name: Avisar al móvil o, si no se puede, por correo (mediante una incidencia de GitHub)
         if: ${{ !cancelled() && steps.publicar.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
           DUENO: ${{ github.repository_owner }}
+          AVISOS: ${{ secrets.AVISOS }}
         run: |
+          como=$(node scan/notifica.js "$PUB" || echo correo)
+          bash scan/apunta.sh "$PUB/avisos.json"
+          [ "$como" = correo ] || exit 0
           titulo=$(node scan/avisos.js "$PUB" "$RUNNER_TEMP/aviso.md")
           [ -n "$titulo" ] || exit 0
           # un aviso por cierre; si el de hoy ya había salido sin permisos pendientes y ahora los hay, se añade en la misma página
@@ -88,17 +92,25 @@ jobs:
           fi
           gh issue list --state open --limit 30 --json number,title --jq '.[] | select(.title|startswith("Avisos al cierre")) | .number' | xargs -r -n1 gh issue close
           gh issue create --title "$titulo" --body-file "$RUNNER_TEMP/aviso.md"
-  reenviar:
-    if: ${{ inputs.reenviar }}
+  prueba:
+    if: ${{ inputs.prueba }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Reenviar el último aviso
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Enviar una prueba al móvil o, si no se puede, por correo
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           DUENO: ${{ github.repository_owner }}
+          AVISOS: ${{ secrets.AVISOS }}
         run: |
+          mkdir pub && git fetch -q --depth 1 origin datos && git archive FETCH_HEAD | tar -x -C pub
+          como=$(node scan/notifica.js pub prueba || echo correo)
+          bash scan/apunta.sh pub/avisos.json
+          [ "$como" = correo ] || exit 0
           n=$(gh issue list --state all --limit 50 --json number,title --jq '[.[] | select(.title|startswith("Avisos al cierre"))][0].number // empty')
           if [ -z "$n" ]; then
             gh issue create --title "Prueba de aviso" --body "@$DUENO Todavía no se ha generado ningún aviso. Este correo es solo una prueba."

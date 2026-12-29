@@ -18,9 +18,12 @@ Sistema y los módulos privados preguntan dentro de la app, con dos botones: «A
 
 - La respuesta a Sistema se puede cambiar hasta que abre la bolsa. Sin respuesta, no se hace nada.
 - El permiso para comprar incluye el stop.
-- El correo de cada noche es una incidencia de este repositorio. Solo avisa: no hay que contestar.
 
 La cuenta de Sistema se guarda en el móvil. Si la app pasa días cerrada, al abrirla se pone al día con los precios de cada sesión. El dinero que Sistema y el módulo no tienen en acciones sigue a un fondo del S&P 500.
+
+## Avisos
+
+Cada noche, `scan/notifica.js` manda una notificación al móvil del dueño del repositorio (Web Push, sin servidor propio ni librerías). La app crea la clave en Ajustes, y se guarda en GitHub como secreto, `AVISOS`. Sin ella, o si el envío falla, el aviso sale por correo como una incidencia de este repositorio, que no hay que contestar. `avisos.json` solo lleva la huella del móvil y el resultado del último envío.
 
 ## Datos
 

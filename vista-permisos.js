@@ -28,7 +28,7 @@ function cajaMod(){return propMod().map(x=>{const c=x.lado==='compra';
     filaB(bPerm(x.id,1,'Autorizar',1)+bPerm(x.id,0,'No'))}).join('')}
 /* Tarjeta de la portada: solo sale si falta algo por contestar */
 function pintaPermisos(){
-  const a=faltaAuto().length,m=NCTA[CTA_MOD]?propMod().length:0,viejo=!conPermisos(),n=a+m;$('nPerm').textContent=n;$('nPerm').style.display=n?'inline':'none';
+  const a=faltaAuto().length,m=NCTA[CTA_MOD]?propMod().length:0,viejo=!conPermisos(),n=a+m;$('nPerm').textContent=n;$('nPerm').style.display=n?'inline':'none';insignia(n);
   $('permCard').style.display=n||viejo?'':'none';if(!n&&!viejo)return;
   $('permCard').innerHTML=`<h2>${n?'Falta tu permiso':'Carga el módulo nuevo'}</h2>`+(a?`<h3 class="mt">Sistema</h3>${cajaAuto()}`:'')+(m?`<h3 class="mt">${esc(NCTA[CTA_MOD])}</h3>${cajaMod()}`:'')+
     (n?'<p class="mut small" style="margin:8px 0 0">El permiso para comprar incluye el stop, que vende sin volver a preguntarte. Toca una acción para ver su gráfico.</p>':'')+

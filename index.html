@@ -181,9 +181,6 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
       <p class="mut small" style="margin:6px 0">Acciones de EE. UU. desde 1.000 millones de capitalización que negocian al menos 5 millones de dólares al día, analizadas cada noche.</p>
       <details><summary class="small">Cambiar filtros</summary><div id="bqFil"></div></details>
       <button class="pri mt" id="bqBtn" style="width:100%">Buscar</button><div id="bqRes"></div></div>
-    <div class="card"><h2>Avisos por correo</h2>
-      <p class="mut small" style="margin:6px 0">El correo de la noche solo avisa: los permisos se dan aquí. Para recibir otra vez el último aviso: abre GitHub, toca <b>Run workflow</b> y confirma.</p>
-      <a href="https://github.com/NaramSin24/Bolsa/actions/workflows/buscador.yml" target="_blank" rel="noopener"><button class="mt" style="width:100%">Reenviar último aviso</button></a></div>
     <div class="card"><h2>Momentum (Clenow)</h2>
       <label for="rSyms">Tu universo (hasta 30 valores)</label><textarea id="rSyms" autocapitalize="characters" placeholder="STX, MU, WDC, VRT"></textarea>
       <button class="pri mt" id="rBtn" style="width:100%">Ordenar por momentum</button><div id="rRes"></div></div>
@@ -276,6 +273,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 
   <!-- AJUSTES -->
   <section id="vAju" class="view">
+    <div class="card" id="avCard"></div>
     <div class="card"><h2>Módulo privado</h2><p class="mut small" style="margin:6px 0 0">Un archivo tuyo que añade métodos. Se guarda solo en este móvil. Carga únicamente archivos de confianza: pueden leer los datos de la app.</p><p class="small" id="modTxt"></p>
       <div class="row mt"><button id="modBtn">Cargar módulo</button><button class="dan" id="modQuitar" style="display:none">Quitar</button></div><input type="file" id="modFile" accept=".js,text/javascript" style="display:none"></div>
     <div class="card">
@@ -434,7 +432,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <script src="metodos.js"></script>
 <script src="sistema.js"></script>
 <script>
-const APP_VER='18 · 29 dic 2026';
+const APP_VER='19 · 29 dic 2026';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
@@ -1051,7 +1049,7 @@ $('bench').onchange=e=>{S.cfg.bench=e.target.value;save();pintaEquity()};
 function renderAju(){const c=S.cfg;$('cCap').value=c.capital;$('cMod').value=c.com.modo;$('cFijo').value=c.com.fijo;$('cPct').value=c.com.pct;$('cMin').value=c.com.min;$('cMax').value=c.com.max;
   $('cFx').value=c.fx;$('cSlip').value=c.slip;$('cItf').checked=!!c.itf;$('cRet').value=c.ret;$('cFrac').checked=!!c.frac;$('cCorto').checked=!!c.corto;$('cGar').value=c.gar;$('cPrest').value=c.prest;$('verTxt').textContent=APP_VER;
   $('cIb').style.display=c.com.modo==='ibkr'?'':'none';$('cMano').style.display=c.com.modo==='ibkr'?'none':'';
-  ['cFijo','cPct','cMin','cMax'].forEach(id=>$(id).disabled=c.com.modo==='no');$('cFijo').disabled=c.com.modo==='no'||c.com.modo==='pct';$('cPct').disabled=c.com.modo==='no'||c.com.modo==='fijo'}
+  ['cFijo','cPct','cMin','cMax'].forEach(id=>$(id).disabled=c.com.modo==='no');$('cFijo').disabled=c.com.modo==='no'||c.com.modo==='pct';$('cPct').disabled=c.com.modo==='no'||c.com.modo==='fijo';pintaAv()}
 const aj=(id,fn)=>$(id).onchange=e=>{fn(e.target);save();renderAju()};
 aj('cCap',t=>S.cfg.capital=num(t.value)||10000);aj('cMod',t=>S.cfg.com.modo=t.value);aj('cFijo',t=>S.cfg.com.fijo=num(t.value));aj('cPct',t=>S.cfg.com.pct=num(t.value));aj('cMin',t=>S.cfg.com.min=num(t.value));aj('cMax',t=>S.cfg.com.max=num(t.value));
 aj('cFx',t=>S.cfg.fx=num(t.value));aj('cSlip',t=>S.cfg.slip=num(t.value));aj('cItf',t=>S.cfg.itf=t.checked);aj('cRet',t=>S.cfg.ret=num(t.value));aj('cFrac',t=>S.cfg.frac=t.checked);
@@ -1097,11 +1095,12 @@ $('bAct').onclick=()=>actualizar(true);
 <script src="cuenta-auto.js"></script>
 <script src="carrera.js"></script>
 <script src="modulo.js"></script>
+<script src="vista-avisos.js"></script>
 <script src="extras.js"></script>
 <script>
 /* ================= Arranque ================= */
 load();
-{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('Sistema te pide permiso aquí, ya no por correo'),600);localStorage.setItem('bolsa_ver',APP_VER);localStorage.removeItem('bolsa_sistema')}} // hasta la versión 17 llevaba su cuenta GitHub
+{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('Nuevo: avisos en el móvil. Actívalos en Ajustes'),600);localStorage.setItem('bolsa_ver',APP_VER);localStorage.removeItem('bolsa_sistema')}} // hasta la versión 17 llevaba su cuenta GitHub
 if(!S.hist.length)foto();cargarModulo();renderAll();pintaEstado();
 actualizar(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(S.ult||0)>2*6e4)actualizar(false)});

@@ -12,8 +12,8 @@ function leeAuto(){
   autM=j.ops.map((o,i)=>{const b={id:'a'+i,cta:'auto',t:t(o.f),sym:o.s,nombre:o.n,mon:'USD',q:o.q,p:o.p,r:j.eur,eur:o.e,itf:0};
     if(o.t==='d')return Object.assign(b,{tipo:'div',bruto:+(o.e/0.81).toFixed(2),nota:'Dividendo neto (retención 19 %)'});
     return Object.assign(b,{tipo:o.t==='c'?'compra':'venta',com:+(IBKR.eeuu(o.q*o.p,o.q)*o.e/(o.q*o.p)).toFixed(2),fxc:+(o.e*IBKR.cambio).toFixed(2),pl:o.t==='v'?o.g:null,nota:o.t==='v'?o.m:''})})}
-/* Trae los cierres que falten y pone la cuenta al día. Empieza el mismo día que la clasificación. ya: sin esperar media hora desde la última vez */
-const cargarAuto=ya=>autBaja||(!ya&&aut&&Date.now()-autT<30*6e4?Promise.resolve(aut):autBaja=traeAuto().finally(()=>autBaja=null));
+/* Trae los cierres que falten y pone la cuenta al día. Empieza el mismo día que la clasificación. ya: sin esperar cinco minutos desde la última vez, lo que tarda GitHub en renovar los datos */
+const cargarAuto=ya=>autBaja||(!ya&&aut&&Date.now()-autT<5*6e4?Promise.resolve(aut):autBaja=traeAuto().finally(()=>autBaja=null));
 async function traeAuto(){
   let j=null;try{const r=await fetch(AUTO_URL+'?_='+Math.floor(Date.now()/6e5),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);j=await r.json()}catch(e){console.log(e);return aut} // sin red: se queda como estaba
   try{const E=S.auto?JSON.parse(JSON.stringify(S.auto)):MotorSis.nueva(S.carrera?S.carrera.b:'');autMal=''; // sobre una copia: si algo falla, no se queda a medias
