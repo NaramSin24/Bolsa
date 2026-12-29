@@ -19,13 +19,14 @@ function firma(c,ahora=Date.now()){
   const t=[{typ:'JWT',alg:'ES256'},{aud:new URL(c.e).origin,exp:Math.floor(ahora/1000)+12*3600,sub:APP}].map(x=>a64(JSON.stringify(x))).join('.');
   const s=crypto.sign('sha256',Buffer.from(t),{key:crypto.createPrivateKey({key:{kty:'EC',crv:'P-256',d:c.d,x:c.x,y:c.y},format:'jwk'}),dsaEncoding:'ieee-p1363'});
   return`vapid t=${t}.${a64(s)}, k=${a64(Buffer.concat([Buffer.from([4]),de64(c.x),de64(c.y)]))}`}
-/* Devuelve el código de respuesta; 0 si no se ha podido conectar. segs: cuánto vale el aviso si el móvil está apagado */
+/* Devuelve {r: código de respuesta, 0 si no se ha podido conectar; m: motivo del rechazo}. segs: cuánto vale el aviso si el móvil está apagado.
+   Sin la cabecera Topic: es opcional y Apple rechaza las que no son base64 de verdad (BadWebPushTopic) */
 async function envia(c,aviso,segs,urge){
-  const Authorization=firma(c),body=cifra(c,JSON.stringify(aviso));let r=0;
+  const Authorization=firma(c),body=cifra(c,JSON.stringify(aviso));let r=0,m='';
   for(let i=0;i<4;i++){if(i)await espera(5000*3**i);
-    try{const x=await fetch(c.e,{method:'POST',headers:{Authorization,'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',TTL:String(Math.max(60,Math.round(segs))),Urgency:urge?'high':'normal',Topic:'bolsa'},body,signal:AbortSignal.timeout(30e3)});
-      r=x.status;if(x.ok)return r;console.error('El servicio de avisos responde',r,(await x.text()).slice(0,200));if(r<500&&r!==429)return r}catch(e){r=0;console.error('Sin conexión con el servicio de avisos')}}
-  return r}
+    try{const x=await fetch(c.e,{method:'POST',headers:{Authorization,'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',TTL:String(Math.max(60,Math.round(segs))),Urgency:urge?'high':'normal'},body,signal:AbortSignal.timeout(30e3)});
+      r=x.status;m='';if(x.ok)return{r,m};m=((/"reason"\s*:\s*"(\w{1,40})"/.exec(await x.text())||[])[1])||'';console.error('El servicio de avisos responde',r,m);if(r<500&&r!==429)return{r,m}}catch(e){r=0;m='';console.error('Sin conexión con el servicio de avisos')}}
+  return{r,m}}
 /* Formato de los avisos declarativos: el iPhone los enseña solo; en los demás lo hace sw.js. Sin sonido, porque suelen llegar de madrugada */
 const paquete=(title,body,pide)=>({web_push:8030,notification:{title,body,lang:'es',navigate:APP+'index.html',tag:'bolsa',silent:true,data:{pide:pide?1:0}}});
 async function main(dir,prueba,clave=process.env.AVISOS,ms=ESPERA){
@@ -35,8 +36,8 @@ async function main(dir,prueba,clave=process.env.AVISOS,ms=ESPERA){
   const apunta=y=>fs.writeFileSync(path.join(dir,'avisos.json'),JSON.stringify({...ant,id,...y}));
   if(!prueba&&(!a||ant.ok&&ant.f===a.f&&(ant.pide||!a.pide))){if(!ant.id)apunta({});return''} // nada que contar, o ya contado
   if(!prueba)await espera(ms);
-  const r=await envia(c,prueba?paquete('Los avisos funcionan',a?a.titulo+'\n'+a.cuerpo:'Aquí te llegará lo que haya que mirar.',0):paquete(a.titulo,a.cuerpo,a.pide),a&&a.pide&&!prueba?(a.lim-Date.now())/1000:86400,prueba||a.pide),ok=r>=200&&r<300;
-  apunta({ok,r,t:new Date().toISOString(),...(prueba?{}:{f:a.f,pide:a.pide?1:0})});console.error(ok?'Aviso enviado':'Aviso no enviado');
-  return ok?'':'correo'}
+  const {r,m}=await envia(c,prueba?paquete('Los avisos funcionan',a?a.titulo+'\n'+a.cuerpo:'Aquí te llegará lo que haya que mirar.',0):paquete(a.titulo,a.cuerpo,a.pide),a&&a.pide&&!prueba?(a.lim-Date.now())/1000:86400,prueba||a.pide),ok=r>=200&&r<300;
+  apunta({ok,r,m,t:new Date().toISOString(),...(prueba?{}:{f:a.f,pide:a.pide?1:0})});console.error(ok?'Aviso enviado':'Aviso no enviado');
+  return ok||prueba?'':'correo'} // la prueba no manda correos: el resultado sale en la tarjeta de Ajustes
 if(require.main===module)main(process.argv[2],process.argv[3]==='prueba').then(x=>process.stdout.write(x)).catch(e=>{console.error(e.message);process.stdout.write('correo')});
 module.exports={abre,huella,cifra,firma,envia,paquete,main};

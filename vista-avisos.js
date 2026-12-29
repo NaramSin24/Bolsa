@@ -30,7 +30,7 @@ async function pintaAv(){
   m=miAv();if(!m)return;const g=avGH&&avGH.id===m.id?avGH:null;
   if(!g)return pon(t('<b>Falta un paso:</b> guardar la clave en GitHub, con la cuenta dueña del repositorio.')+b('copia','1. Copiar la clave',1)+(avGH&&avGH.id // ya hubo otra: se cambia
     ?va('settings/secrets/actions/AVISOS','2. Abrir GitHub')+t('3. Pega la clave y toca «Update secret».'):va('settings/secrets/actions/new','2. Abrir GitHub')+t('3. En «Name» escribe <b>AVISOS</b>. En «Secret» pega la clave. Toca «Add secret».'))+t('Después, pruébalo:')+prueba+'<p class="mut small" style="margin:10px 0 0">Esta tarjeta puede tardar cinco minutos en enterarse. La clave solo sirve para mandarte avisos: no la pegues en ningún otro sitio.</p>');
-  pon((g.ok===false?t('<span class="warn">El último aviso no pudo llegar.</span> Desactívalos, actívalos otra vez y guarda la clave nueva en GitHub.'):t('✅ Activados. '+(g.t?'Último envío: '+fFecha(g.t)+'.':'Todavía no ha habido nada que avisar.')))+prueba+b('no','Desactivar'))}
+  pon((g.ok===false?t('<span class="warn">El último aviso no pudo llegar.</span> '+([404,410].includes(g.r)||g.m==='VapidPkHashMismatch'?'Desactívalos, actívalos otra vez y guarda la clave nueva en GitHub.':'Respuesta: '+esc(g.m||g.r||'sin conexión')+'. Prueba otra vez en un rato.')):t('✅ Activados. '+(g.t?'Último envío: '+fFecha(g.t)+'.':'Todavía no ha habido nada que avisar.')))+prueba+b('no','Desactivar'))}
 $('avCard').onclick=e=>{const x=e.target.closest('[data-av]');if(!x)return;const m=miAv();
   if(x.dataset.av==='si')activaAv();else if(x.dataset.av==='no')quitaAv();
   else if(m)navigator.clipboard.writeText(m.clave).then(()=>toast('Clave copiada'),()=>prompt('Copia la clave:',m.clave))};

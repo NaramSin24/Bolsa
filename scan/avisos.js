@@ -46,11 +46,11 @@ function avisoMotores(j){
   if(compra.length)t+='\n**Compra**, con 1/30 de la cartera cada una\n\n'+Object.keys(NM).filter(m=>por(compra,m).length).map(m=>`- ${NM[m]}: ${por(compra,m).map(x=>`**${x[0]}** ${x[1]}`).join(', ')}`).join('\n')+'\n';
   if(queda.length)t+='\n**Mantiene**\n\n'+Object.keys(NM).filter(m=>por(queda,m).length).map(m=>`- ${NM[m]}: ${por(queda,m).map(x=>x[0]).join(', ')}`).join('\n')+'\n';
   return t+`\nFreno opcional: ${r.bajo?'**actúa**. El S&P 500 ha cerrado el mes bajo su media de 200 sesiones; con el freno, la cartera va a la mitad':'no actúa. El S&P 500 ha cerrado el mes sobre su media de 200 sesiones'}.\n`}
-/* Los archivos pueden faltar o ser de otro día: solo cuenta lo del último cierre. fallo: el último aviso no llegó al móvil */
+/* Los archivos pueden faltar o ser de otro día: solo cuenta lo del último cierre. fallo: por qué no llegó el aviso al móvil */
 function aviso({scan,mot,sen,muestra,reb},dueno,fallo){
   const fecha=[scan,mot,sen,reb].map(x=>x&&x.fecha).filter(Boolean).sort().pop(),de=(x,fn)=>x&&x.fecha===fecha?fn(x):'',pide=de(sen,x=>avisoPermiso(x,muestra)),t=pide+de(reb,avisoRebote)+de(scan,avisoSistema)+de(mot,avisoMotores);
   if(!t)return null;const m=scan&&scan.fecha===fecha?(scan.alcista?'Mercado **alcista**.':'Mercado **defensivo**: Sistema no abre posiciones.')+'\n':'';
-  return{fecha,titulo:PERM.TITULO+fecha+(pide&&!pideSistema(sen,muestra).tarde?': permiso pendiente en la app':''),texto:(dueno?'@'+dueno+'\n\n':'')+(fallo?'El aviso no ha podido llegar al móvil: entra en Ajustes, en la app, y vuelve a activar los avisos.\n\n':'')+(t+(m?'\n'+m:'')).trimStart()+'\nLos permisos de Sistema y de Método se dan en la app. No es asesoramiento.\n'}}
+  return{fecha,titulo:PERM.TITULO+fecha+(pide&&!pideSistema(sen,muestra).tarde?': permiso pendiente en la app':''),texto:(dueno?'@'+dueno+'\n\n':'')+(fallo?'El aviso no ha podido llegar al móvil: '+fallo+'.\n\n':'')+(t+(m?'\n'+m:'')).trimStart()+'\nLos permisos de Sistema y de Método se dan en la app. No es asesoramiento.\n'}}
 /* Lo mismo en unas líneas, para el móvil. f: cierre; pide: Sistema tiene algo que autorizar, hasta lim */
 const junta=(L,n=6)=>{const x=L.length>n?[...L.slice(0,n-1),L.length-n+1+' más']:L;return x.length<2?x.join(''):x.slice(0,-1).join(', ')+' y '+x[x.length-1]};
 function breve(D){
@@ -62,6 +62,6 @@ function breve(D){
   if(hay(mot,avisoMotores)){const r=mot.revs[mot.revs.length-1].normal,n=(k,t)=>k+' '+t+(k===1?'':'s');L.push(`Motores: revisión del mes, ${r.compra.length+r.vende.length?n(r.compra.length,'compra')+' y '+n(r.vende.length,'venta'):'sin cambios'}.`)}
   if(hay(scan,avisoSistema))L.push('A punto de romper: '+s(rozan(scan))+'.');
   return{f,pide,lim,titulo:pide?'Falta tu permiso':'Cierre del '+larga(f),cuerpo:L.join('\n')}}
-if(require.main===module){const [dir,sal]=process.argv.slice(2),lee=f=>{try{return JSON.parse(fs.readFileSync(path.join(dir,f),'utf8'))}catch(e){return null}},z=lee('avisos.json'),a=aviso({scan:lee('scan.json'),mot:lee('motores.json'),sen:lee('senales.json'),muestra:lee('muestra.json'),reb:lee('rebote.json')},process.env.DUENO,z&&z.ok===false);
+if(require.main===module){const [dir,sal]=process.argv.slice(2),lee=f=>{try{return JSON.parse(fs.readFileSync(path.join(dir,f),'utf8'))}catch(e){return null}},z=lee('avisos.json'),a=aviso({scan:lee('scan.json'),mot:lee('motores.json'),sen:lee('senales.json'),muestra:lee('muestra.json'),reb:lee('rebote.json')},process.env.DUENO,z&&z.ok===false&&([404,410].includes(z.r)?'entra en Ajustes, en la app, y vuelve a activar los avisos':'el servicio de avisos ha respondido '+(z.m||z.r||'nada')));
   if(a){fs.writeFileSync(sal,a.texto);process.stdout.write(a.titulo)}}
 module.exports={aviso,breve};
