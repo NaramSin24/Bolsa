@@ -36,5 +36,25 @@ $('avCard').onclick=e=>{const x=e.target.closest('[data-av]');if(!x)return;const
   else if(m)navigator.clipboard.writeText(m.clave).then(()=>toast('Clave copiada'),()=>prompt('Copia la clave:',m.clave))};
 /* Número en el icono: lo que falta por autorizar */
 let insig=-1;function insignia(n){if(n===insig||!navigator.setAppBadge||!puedeAv()||Notification.permission!=='granted')return;insig=n;(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{})}
-/* Al tocar un aviso con la app abierta: trae los datos nuevos y va a la portada */
-if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='aviso'){show('vCar');actualizar(true)}});
+/* Los avisos se quedan en la portada: el último, con su detalle, y los anteriores (scan/avisos.js → novedades.json). La copia guardada es para verlos al momento y sin conexión */
+const NOV_KEY='bolsa_novedades',NOV_URL='https://raw.githubusercontent.com/NaramSin24/Bolsa/datos/novedades.json';
+let nov=[],novT=0,novVe='',novAbre=false; // novVe: lo que ya está pintado, para no cerrar lo que esté abierto
+function leeNov(){try{nov=JSON.parse(localStorage.getItem(NOV_KEY)||'[]')}catch(e){nov=[]}if(!Array.isArray(nov))nov=[]}
+async function cargarNov(ya){if(!ya&&nov.length&&Date.now()-novT<5*6e4)return;
+  try{const r=await fetch(NOV_URL+'?_='+Math.floor(Date.now()/6e5),{cache:'no-store'}),j=r.ok?await r.json():null;if(Array.isArray(j)){nov=j;novT=Date.now();localStorage.setItem(NOV_KEY,JSON.stringify(j))}}catch(e){console.log(e)}}
+/* El texto trae títulos, negritas y listas. Tocar una acción abre su gráfico; tocar un título, su pestaña */
+const NOV_IR=[[/^Rebote/,'vReb'],[/^(Sistema|A punto)/,'vMet'],[/^Tres Motores/,'vMot']];
+const novHTML=x=>x.split(/\n{2,}/).map(p=>{const t=esc(p).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+  if(p.startsWith('## ')){const v=(NOV_IR.find(y=>y[0].test(p.slice(3)))||[])[1];return`<h3 class="mt"${v?` data-ir="${v}"`:''}>${t.slice(3)}${v?' ›':''}</h3>`}
+  if(p.startsWith('- '))return'<ul class="small" style="margin:6px 0 0;padding-left:18px;line-height:1.6">'+t.split('\n').map(l=>{const s=/<b>([A-Z][A-Z0-9.-]*)<\/b>/.exec(l);return`<li${s?` data-sym="${s[1]}"`:''}>${l.replace(/^- /,'')}</li>`}).join('')+'</ul>';
+  return`<p class="small" style="margin:8px 0 0">${t}</p>`}).join('');
+function pintaNov(){
+  const c=$('novCard'),[u,...L]=nov,fuera=u&&u.lim&&Date.now()>=u.lim,k=JSON.stringify([nov.map(x=>x.f+x.b),fuera,novAbre]);if(!u){c.style.display='none';return}if(k===novVe)return;novVe=k;c.style.display='';
+  c.innerHTML=`<div class="between"><h2>Último aviso</h2><span class="mut small">${esc(u.t.replace('Cierre del ','cierre del '))}</span></div>`+u.b.split('\n').map(x=>`<p class="small" style="margin:8px 0 0">${esc(fuera?x.replace(/Tienes hasta .*$/,'El plazo ya ha pasado.'):x)}</p>`).join('')+
+    `<details class="mt"${novAbre?' open':''}><summary class="small">Ver el detalle</summary>${novHTML(u.x)}</details>`+
+    (L.length?`<details class="mt"><summary class="small">Avisos anteriores (${L.length})</summary>${L.map(x=>`<details class="mt" style="padding-left:12px"><summary class="small">${esc(x.t.replace('Cierre del ',''))}</summary>${novHTML(x.x)}</details>`).join('')}</details>`:'')}
+$('novCard').onclick=e=>{const s=e.target.closest('[data-sym]'),v=e.target.closest('[data-ir]');if(s)abrirGrafico(s.dataset.sym);else if(v)show(v.dataset.ir)};
+/* Al tocar la notificación: portada, datos nuevos y el detalle abierto. Llega como dirección (#aviso) o, con la app ya abierta, como mensaje de sw.js */
+function abreAviso(){novAbre=true;history.replaceState(null,'',location.pathname);show('vCar');actualizar(true)}
+const miraDir=()=>{if(location.hash==='#aviso')abreAviso()};addEventListener('hashchange',miraDir);
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='aviso')abreAviso()});

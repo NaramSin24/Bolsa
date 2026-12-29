@@ -57,6 +57,9 @@ jobs:
       - name: Tres Motores
         if: ${{ !cancelled() && steps.previo.outcome == 'success' }}
         run: node scan/motores.js "$PUB"
+      - name: Guardar el aviso para la portada de la app
+        if: ${{ !cancelled() && steps.previo.outcome == 'success' }}
+        run: node scan/avisos.js "$PUB" app
       - name: Publicar en la rama "datos" (sin historial)
         id: publicar
         if: ${{ !cancelled() && steps.previo.outcome == 'success' }}

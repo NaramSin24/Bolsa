@@ -28,7 +28,7 @@ async function envia(c,aviso,segs,urge){
       r=x.status;m='';if(x.ok)return{r,m};m=((/"reason"\s*:\s*"(\w{1,40})"/.exec(await x.text())||[])[1])||'';console.error('El servicio de avisos responde',r,m);if(r<500&&r!==429)return{r,m}}catch(e){r=0;m='';console.error('Sin conexión con el servicio de avisos')}}
   return{r,m}}
 /* Formato de los avisos declarativos: el iPhone los enseña solo; en los demás lo hace sw.js. Sin sonido, porque suelen llegar de madrugada */
-const paquete=(title,body,pide)=>({web_push:8030,notification:{title,body,lang:'es',navigate:APP+'index.html',tag:'bolsa',silent:true,data:{pide:pide?1:0}}});
+const paquete=(title,body,pide)=>({web_push:8030,notification:{title,body,lang:'es',navigate:APP+'index.html#aviso',tag:'bolsa',silent:true,data:{pide:pide?1:0}}});
 async function main(dir,prueba,clave=process.env.AVISOS,ms=ESPERA){
   const lee=f=>{try{return JSON.parse(fs.readFileSync(path.join(dir,f),'utf8'))}catch(e){return null}},c=abre(clave);
   if(!c){if(clave)console.error('El secreto AVISOS no es la clave que da la app');return'correo'}

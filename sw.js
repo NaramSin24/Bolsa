@@ -1,5 +1,5 @@
 // Guarda la app en el móvil para que abra sin cobertura. Cambia VERSION al publicar cambios.
-const VERSION='bolsa-v19';
+const VERSION='bolsa-v20';
 const FILES=['./','./index.html','./manifest.json','./icon-180.png','./icon-512.png','./lw-charts.js','./costes.js','./metodos.js','./vista-metodos.js','./sistema.js','./vista-sistema.js','./buscador.js','./vista-buscador.js','./cortos.js','./vista-cortos.js','./vista-motores.js','./vista-rebote.js','./permiso.js','./motor-sistema.js','./fondo.js','./vista-permisos.js','./cuenta-auto.js','./carrera.js','./modulo.js','./vista-avisos.js','./extras.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('bolsa-v')&&k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
@@ -13,4 +13,4 @@ self.addEventListener('push',e=>{let n=null;try{n=e.data.json().notification}cat
   const pide=n.data&&n.data.pide&&navigator.setAppBadge;
   e.waitUntil(Promise.all([self.registration.showNotification(n.title,{body:n.body,lang:'es',tag:'bolsa',silent:!!n.silent,icon:'icon-180.png',data:n.data}),pide?navigator.setAppBadge(1).catch(()=>{}):0]))});
 self.addEventListener('notificationclick',e=>{e.notification.close();
-  e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(L=>{if(!L.length)return clients.openWindow('./index.html');L[0].postMessage('aviso');return L[0].focus()}))});
+  e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(L=>{if(!L.length)return clients.openWindow('./index.html#aviso');L[0].postMessage('aviso');return L[0].focus()}))});

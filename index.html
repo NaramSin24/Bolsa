@@ -131,6 +131,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
   <!-- CARTERA -->
   <section id="vCar" class="view on">
     <div class="card" id="permCard" style="display:none;margin-bottom:14px"></div>
+    <div class="card" id="novCard" style="display:none;margin:0 0 14px"></div>
     <div class="chips" id="cChips" style="margin-bottom:10px"></div>
     <div class="card" id="hero"></div>
     <div class="card" id="posCard"></div>
@@ -432,7 +433,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <script src="metodos.js"></script>
 <script src="sistema.js"></script>
 <script>
-const APP_VER='19 · 29 dic 2026';
+const APP_VER='20 · 29 dic 2026';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
@@ -691,7 +692,7 @@ async function actualizar(manual){
   const syms=[...new Set([...todasPos().map(p=>p.sym),...S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.sym),...S.alertas.filter(a=>a.on).map(a=>a.sym),...(verMer?[...S.watch,...IND.map(x=>x[0])]:[])])]
     .filter(s=>!S.info[s]||Date.now()-(S.info[s].act||0)>45e3);
   let ok=0;const cola=[...syms];
-  await Promise.all([cargarAuto(manual),cargarMot(),cargarReb(),...[1,2,3,4].map(async()=>{while(cola.length){const s=cola.shift();if(await cotizar(s))ok++}})]);
+  await Promise.all([cargarAuto(manual),cargarNov(manual),cargarMot(),cargarReb(),...[1,2,3,4].map(async()=>{while(cola.length){const s=cola.shift();if(await cotizar(s))ok++}})]);
   for(const m of new Set(todasPos().map(p=>p.mon).concat(S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.mon))))await tasa(m);
   let ej=0,ev=0;try{ponFondo()}catch(e){console.log(e)}try{ej=await revisarOrdenes()}catch(e){console.log(e)}try{ev=await revisarEventos()}catch(e){console.log(e)}
   try{ej+=await gestionSistema();if(await buscarEntradas()){ej+=await revisarOrdenes();ej+=await gestionSistema()}}catch(e){console.log(e)}
@@ -732,7 +733,7 @@ const filasCfd=c=>cortosDe(c).map(([s,x])=>{const g=x.q*(x.px-x.ult)/x.porEuro;r
       <div class="vl"><b>${eur(x.q*x.ult/x.porEuro)}</b><span class="${cls(g)}">${g>=0?'+':''}${eur(g)}</span></div></div>`}).join('');
 function renderCar(){
   if(!ctas().includes(vCta))vCta='';pintaChips('cChips');
-  const K=cta(vCta),r=resumen(vCta),val=valorCta(vCta),ganTot=val-K.depositos,cfdV=val-r.capital,F=K.fondo;pintaPermisos();
+  const K=cta(vCta),r=resumen(vCta),val=valorCta(vCta),ganTot=val-K.depositos,cfdV=val-r.capital,F=K.fondo;pintaPermisos();pintaNov();
   $('hero').innerHTML=`<div class="between"><h3 style="color:#b9cde0">${vCta?esc(NCTA[vCta]):'Valor de la cuenta'}</h3><span class="small" style="color:#b9cde0">desde ${fDia(K.inicio)}</span></div>
     <div class="big num">${eur(val)}</div>
     <div class="num ${cls(ganTot)}" style="font-weight:700">${ganTot>=0?'+':''}${eur(ganTot)} (${pct(ganTot*100/(K.depositos||1))}) en total</div>
@@ -1100,9 +1101,9 @@ $('bAct').onclick=()=>actualizar(true);
 <script>
 /* ================= Arranque ================= */
 load();
-{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('Nuevo: avisos en el móvil. Actívalos en Ajustes'),600);localStorage.setItem('bolsa_ver',APP_VER);localStorage.removeItem('bolsa_sistema')}} // hasta la versión 17 llevaba su cuenta GitHub
-if(!S.hist.length)foto();cargarModulo();renderAll();pintaEstado();
-actualizar(false);
+{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('El aviso de la noche se queda guardado aquí, en Cartera'),600);localStorage.setItem('bolsa_ver',APP_VER);localStorage.removeItem('bolsa_sistema')}} // hasta la versión 17 llevaba su cuenta GitHub
+leeNov();if(!S.hist.length)foto();cargarModulo();renderAll();pintaEstado();
+if(location.hash==='#aviso')abreAviso();else actualizar(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(S.ult||0)>2*6e4)actualizar(false)});
 setInterval(()=>{pintaEstado();if(!document.hidden&&todasPos().some(p=>abierto(p.sym))&&Date.now()-(S.ult||0)>3*6e4)actualizar(false)},6e4);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});

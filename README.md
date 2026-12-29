@@ -25,6 +25,8 @@ La cuenta de Sistema se guarda en el móvil. Si la app pasa días cerrada, al ab
 
 Cada noche, `scan/notifica.js` manda una notificación al móvil del dueño del repositorio (Web Push, sin servidor propio ni librerías). La app crea la clave en Ajustes, y se guarda en GitHub como secreto, `AVISOS`. Sin ella, o si el envío falla, el aviso sale por correo como una incidencia de este repositorio, que no hay que contestar. `avisos.json` solo lleva la huella del móvil y el resultado del último envío.
 
+El texto se queda en la portada de la app, con su detalle y los anteriores: son los quince últimos, en `novedades.json`.
+
 ## Datos
 
 Cotizaciones de Yahoo Finanzas. Cuentas de empresas: SEC. Gráficos con TradingView Lightweight Charts (licencia Apache 2.0, ver LICENSE-lightweight-charts.txt).
