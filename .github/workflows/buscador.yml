@@ -48,12 +48,9 @@ jobs:
           SENALES: ${{ runner.temp }}/senales.json
           REBOTE: ${{ runner.temp }}/rebote.json
       # Si una de las partes falla, las otras se publican igual y la tarea sale en rojo
-      - name: Cuenta de Sistema, con los permisos que ha dado el dueño (si hoy falla, mañana se pone al día)
+      - name: Señales y precios de Sistema, cuya cuenta lleva la app (si hoy falla, mañana se pone al día)
         if: ${{ success() }}
         run: node scan/auto.js "$PUB" "$RUNNER_TEMP/senales.json"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          DUENO: ${{ github.repository_owner }}
       - name: Cuenta de Rebote, que opera sola (si hoy falla, mañana se pone al día)
         if: ${{ !cancelled() && steps.buscador.outcome == 'success' }}
         run: node scan/rebote.js "$PUB" "$RUNNER_TEMP/rebote.json"
@@ -77,7 +74,7 @@ jobs:
         run: |
           titulo=$(node scan/avisos.js "$PUB" "$RUNNER_TEMP/aviso.md")
           [ -n "$titulo" ] || exit 0
-          # un aviso por cierre; si el de hoy ya había salido sin pedir permiso y ahora hace falta, se pide en la misma página
+          # un aviso por cierre; si el de hoy ya había salido sin permisos pendientes y ahora los hay, se añade en la misma página
           base=${titulo%%:*}
           gh issue list --state all --limit 30 --json number,title > "$RUNNER_TEMP/avisos.json"
           n=$(jq -r --arg b "$base" '[.[] | select(.title | startswith($b))][0].number // empty' "$RUNNER_TEMP/avisos.json")

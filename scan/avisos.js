@@ -1,4 +1,4 @@
-/* Redacta el aviso por correo: lo que la cuenta de Sistema pide permiso para hacer, cómo va, lo que hace Rebote, lo que está a punto de romper y, a fin de mes, la revisión de Tres Motores.
+/* Redacta el aviso por correo: si Sistema tiene algo que pedir en la app, lo que hace Rebote, lo que está a punto de romper y, a fin de mes, la revisión de Tres Motores.
    Sin novedades no escribe nada.
    node scan/avisos.js <carpeta de datos> <archivo de salida>  → imprime el título */
 const fs=require('fs'),path=require('path');
@@ -7,22 +7,13 @@ const CERCA=3,MAX=10; // «a punto de romper»: a un 3 % o menos del pivote
 const n=(v,d=2)=>v.toFixed(d).replace('.',',').replace('-','−');
 const larga=f=>new Date(f+'T12:00:00Z').toLocaleDateString('es-ES',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).replace(',','');
 const mil=v=>Math.round(v).toLocaleString('es-ES',{useGrouping:'always'}),acc=q=>n(q,q%1?2:0)+(q===1?' acción':' acciones'),sig=v=>(v>0?'+':'')+n(v,1)+' %';
-/* Lo que Sistema quiere hacer en la próxima apertura, numerado para contestar */
-function avisoPermiso(a){
-  if(!a.prop)return'';const L=a.prop.lista,cuando=PERM.cuando(Date.parse(a.prop.lim)),k=L.length;
-  const que=x=>x.t==='c'?`Comprar **${x.s}** (${x.n}): ${acc(x.q)}, unos ${mil(x.e)} €. Con el stop en ${n(x.st)} $; si salta, perderías unos ${mil(x.rg)} €.${x.dep?' Solo cabe si autorizas también una venta.':''}`
-    :`Vender **${x.s}** (${x.n}): ${acc(x.q)}, unos ${mil(x.e)} €. ${x.m==='cierre semanal bajo MM50'?'Ha cerrado la semana por debajo de su media de 50 sesiones':x.m}. La operación va ${sig(x.pc)}.`;
-  return`\n## Sistema te pide permiso\n\n${L.map((x,i)=>`${i+1}. ${que(x)}`).join('\n')}\n\nContesta a este correo **antes del ${cuando}**, la hora a la que abre la bolsa:\n\n- **sí**${k>1?': '+(k===2?'las dos':'todas'):''}\n- **no**${k>1?': ninguna':''}\n${k>1?`- **sí ${k}**: solo la ${k}\n`:''}\n`+
-    `Si no contestas, no se hace nada.${L.some(x=>x.t==='c')?' El permiso para comprar incluye el stop: si el precio cae hasta él, vende sin preguntarte. Si abre a más de un 5 % por encima del punto de ruptura, no compra.':''}\n\nEscribe solo eso, sin firma: GitHub publica las respuestas.\n`}
-/* Cómo va la cuenta y qué ha pasado en la última sesión */
-function avisoCuenta(a){
-  const hoy=t=>a.ops.filter(o=>o.f===a.fecha&&o.t===t),c=hoy('c'),v=hoy('v'),mal=a.fallidas||[],u=a.curva[a.curva.length-1][1];
-  if(!c.length&&!v.length&&!mal.length&&!a.prop)return'';
-  const t=(tit,x)=>x.length?`\n**${tit}**\n\n`+x.join('\n')+'\n':'',nom=s=>[...a.pos,...a.ops.slice().reverse()].find(x=>x.s===s);
-  return avisoPermiso(a)+`\n## Cuenta de Sistema\n\nVa en ${mil(u)} € (${sig((u/1e4-1)*100)}), con ${a.pos.length?a.pos.length+(a.pos.length>1?' posiciones':' posición')+' y ':''}${mil(a.efe)} € en el fondo del S&P 500. Dinero ficticio.\n`+
-    t('Ha comprado hoy',c.map(o=>`- **${o.s}** ${o.n}: ${acc(o.q)} a ${n(o.p)} $, stop ${n(o.st)} $`))+
-    t('Ha vendido hoy',v.map(o=>`- **${o.s}** ${o.n}: ${sig(o.pc)} (${o.m})`))+
-    t('No se ha hecho',mal.map(([s,r,k])=>`- ${k==='v'?'Vender':'Comprar'} **${s}**${nom(s)?' '+nom(s).n:''}: ${r}`))}
+/* Lo que Sistema puede pedir en la app para la próxima apertura. Su cuenta está en el móvil y aquí no se ve: las compras son las señales del cierre y las ventas, las de una cuenta de muestra (scan/auto.js) */
+function avisoPermiso(j,m){
+  const d=j.dias[j.dias.length-1],c=d.al?d.sen:[],v=m&&m.fecha===j.fecha&&m.prop?m.prop.lista.filter(x=>x.t==='v'):[];if(!c.length&&!v.length)return'';
+  const t=(tit,x)=>x.length?`\n**${tit}**\n\n`+x.join('\n')+'\n':'';
+  return`\n## Sistema: permiso pendiente en la app\n\nAbre la app Bolsa en el móvil antes del **${PERM.cuando(PERM.apertura(d.para))}** y toca «Autorizar» o «No». Lo que no autorices no se hace. No contestes a este correo: es solo un aviso.\n`+
+    t('Compras, si caben en tu cuenta',c.map(x=>`- **${x.s}** ${x.n}: cerró a ${n(x.p)} $, con el stop en ${n(x.stop)} $`))+
+    t('Ventas, si las tienes',v.map(x=>`- **${x.s}** ${x.n}: ha cerrado la semana por debajo de su media de 50 sesiones`))}
 /* Rebote opera solo: lo que ha hecho hoy y lo que hará en la próxima apertura. Las noches sin operaciones no dice nada */
 const SALE={rebote:'ya ha rebotado',plazo:'lleva 10 sesiones'},PARO={media:'tras 200 operaciones, la media es de pérdida',caida:'ha caído más de un 45 % desde su máximo'};
 function avisoRebote(r){
@@ -42,7 +33,7 @@ function avisoSistema(j){
   const filas=j.filas.map(x=>Object.fromEntries(j.campos.map((c,i)=>[c,x[i]]))),cfg=Object.assign(filtrosSistema(),{roic:'',bajo:CERCA}); // los avisos no exigen ROIC
   const cerca=filtrar(filas.filter(f=>!f.rompe),cfg).ok;if(!cerca.length)return'';
   let t='';
-  if(cerca.length)t+='\n## A punto de romper\n\nSi rompen con volumen y queda hueco, Sistema te pedirá permiso para comprarlas.\n\n'+cerca.slice(0,MAX).map(f=>`- **${f.s}** cierre ${n(f.p)} $ · a ${n(-f.dpiv,1)} % del pivote ${n(f.piv)} · stop ${n(f.stop)}`).join('\n')+'\n';
+  if(cerca.length)t+='\n## A punto de romper\n\nSi rompen con volumen y queda hueco, Sistema te pedirá permiso en la app para comprarlas.\n\n'+cerca.slice(0,MAX).map(f=>`- **${f.s}** cierre ${n(f.p)} $ · a ${n(-f.dpiv,1)} % del pivote ${n(f.piv)} · stop ${n(f.stop)}`).join('\n')+'\n';
   return t}
 const NM={T:'Tendencia',C:'Calidad',A:'Accionista'};
 /* Solo la noche en que se hace la revisión */
@@ -57,10 +48,10 @@ function avisoMotores(j){
   if(queda.length)t+='\n**Mantiene**\n\n'+Object.keys(NM).filter(m=>por(queda,m).length).map(m=>`- ${NM[m]}: ${por(queda,m).map(x=>x[0]).join(', ')}`).join('\n')+'\n';
   return t+`\nFreno opcional: ${r.bajo?'**actúa**. El S&P 500 ha cerrado el mes bajo su media de 200 sesiones; con el freno, la cartera va a la mitad':'no actúa. El S&P 500 ha cerrado el mes sobre su media de 200 sesiones'}.\n`}
 /* Los archivos pueden faltar o ser de otro día: solo cuenta lo del último cierre */
-function aviso(scan,mot,dueno,cta,reb){
-  const fecha=[scan,mot,cta,reb].map(x=>x&&x.fecha).filter(Boolean).sort().pop(),de=(x,fn)=>x&&x.fecha===fecha?fn(x):'',t=de(cta,avisoCuenta)+de(reb,avisoRebote)+de(scan,avisoSistema)+de(mot,avisoMotores);
+function aviso({scan,mot,sen,muestra,reb},dueno){
+  const fecha=[scan,mot,sen,reb].map(x=>x&&x.fecha).filter(Boolean).sort().pop(),de=(x,fn)=>x&&x.fecha===fecha?fn(x):'',pide=de(sen,x=>avisoPermiso(x,muestra)),t=pide+de(reb,avisoRebote)+de(scan,avisoSistema)+de(mot,avisoMotores);
   if(!t)return null;const m=scan&&scan.fecha===fecha?(scan.alcista?'Mercado **alcista**.':'Mercado **defensivo**: Sistema no abre posiciones.')+'\n':'';
-  return{titulo:PERM.TITULO+fecha+(cta&&cta.fecha===fecha&&cta.prop?': falta tu permiso':''),texto:(dueno?'@'+dueno+'\n\n':'')+(t+(m?'\n'+m:'')).trimStart()+'\nMétodo no pregunta por correo, sino en la app. No es asesoramiento.\n'}}
-if(require.main===module){const [dir,sal]=process.argv.slice(2),lee=f=>{try{return JSON.parse(fs.readFileSync(path.join(dir,f),'utf8'))}catch(e){return null}},a=aviso(lee('scan.json'),lee('motores.json'),process.env.DUENO,lee('sistema.json'),lee('rebote.json'));
+  return{titulo:PERM.TITULO+fecha+(pide?': permiso pendiente en la app':''),texto:(dueno?'@'+dueno+'\n\n':'')+(t+(m?'\n'+m:'')).trimStart()+'\nLos permisos de Sistema y de Método se dan en la app. No es asesoramiento.\n'}}
+if(require.main===module){const [dir,sal]=process.argv.slice(2),lee=f=>{try{return JSON.parse(fs.readFileSync(path.join(dir,f),'utf8'))}catch(e){return null}},a=aviso({scan:lee('scan.json'),mot:lee('motores.json'),sen:lee('senales.json'),muestra:lee('muestra.json'),reb:lee('rebote.json')},process.env.DUENO);
   if(a){fs.writeFileSync(sal,a.texto);process.stdout.write(a.titulo)}}
 module.exports={aviso};

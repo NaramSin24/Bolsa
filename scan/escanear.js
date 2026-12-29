@@ -76,7 +76,7 @@ function pendientes(dias,cuenta){let f=null;try{f=JSON.parse(fs.readFileSync(pat
 const rangos=filas=>[...filas].sort((a,b)=>a.fuerza-b.fuerza).forEach((f,i,arr)=>f.rs=1+Math.round(98*i/Math.max(1,arr.length-1)));
 async function main(){
   const spy=await diarias('SPY');if(!spy)throw new Error('Yahoo no responde: no se publica');
-  const dias=spy.map(S.dia),hoy=dias[dias.length-1],porDia=new Map(pendientes(dias,'sistema').map(d=>[d,[]])),paraReb=new Map(pendientes(dias,'rebote').map(d=>[d,[]])),alcistaEn=d=>{const i=dias.indexOf(d);return spy[i].c>S.mediaC(spy,i,200)};
+  const dias=spy.map(S.dia),hoy=dias[dias.length-1],porDia=new Map(pendientes(dias,'senales').map(d=>[d,[]])),paraReb=new Map(pendientes(dias,'rebote').map(d=>[d,[]])),alcistaEn=d=>{const i=dias.indexOf(d);return spy[i].c>S.mediaC(spy,i,200)};
   const uni=await universo();console.log('Universo:',uni.length);
   const filas=[],ultimas=new Map(),extra=R.EXTRA.filter(e=>!uni.some(u=>u.s===e.s)).map(e=>({...e,solo:1}));let fallos=0,fecha=0,conVelas=0;
   await enParalelo([...uni,...extra],5,async(u,k)=>{const bs=await diarias(u.s);if(!bs){fallos++;return}
