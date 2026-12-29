@@ -1,7 +1,7 @@
 /* Método Tres Motores: lista diaria, revisión a cierre de mes y cartera ficticia frente al S&P 500.
    Lo ejecuta GitHub Actions cada noche: node scan/motores.js <carpeta con motores.json y cuentas.json anteriores> */
 const fs=require('fs'),path=require('path');
-const {cuentasSEC,cuentasYahoo,YAHOO}=require('./cuentas.js');
+const {cuentasSEC,cuentasYahoo,YAHOO}=require('./cuentas.js'),{cambio}=require('./yahoo.js');
 const REG={porMotor:10,compra:0.8,venta:0.7,tope:0.10,porSector:9,coste:0.002,minimo:0.003,capital:10000,inicio:'2026-12-31'};
 const MOTORES=['T','C','A'];
 
@@ -153,9 +153,9 @@ async function main(dir){
       E.pend=Object.assign({f:s,bajo},pl);E.revs.push({f:s,creada:hoy,para:sigue(s),bajo,normal:nombres(pl.normal,C.normal),freno:nombres(pl.freno,C.freno)})}}
   function nombres(p,c){return{vende:p.vende.map(s=>{const q=c.pos.find(x=>x.s===s);return[s,q.n,q.m,+((q.v/q.c-1)*100).toFixed(1)]}),compra:p.compra.map(({s,m})=>[s,inf.get(s).n,m])}}
   // S&P 500 con dividendos y dólares por euro, para comparar todos los sistemas en euros. Empieza unos días antes
-  const eu=await barras('EURUSD=X',cierres),W=E.mercado||(E.mercado=[]);let fx=W.length?W[W.length-1][2]:null;
-  if(eu)for(let j=0;j<=J;j++){if(eu.has(ses[j]))fx=eu.get(ses[j]);if(!fx||j<J-5&&!W.length||W.length&&ses[j]<=W[W.length-1][0])continue;
-    const u=W[W.length-1];W.push([ses[j],u?+(u[1]*vSpy[j]/vSpy[ses.indexOf(u[0])]).toFixed(4):100,+fx.toFixed(5)])}
+  const eu=await cambio().catch(()=>null),W=E.mercado||(E.mercado=[]);
+  if(eu)for(let j=W.length?ses.indexOf(W[W.length-1][0])+1:J-5;j<=J;j++){const fx=eu(ses[j]),u=W[W.length-1];if(!fx)break; // sin el cambio de un día, espera a tenerlo
+    W.push([ses[j],u?+(u[1]*vSpy[j]/vSpy[ses.indexOf(u[0])]).toFixed(4):100,fx])}
   // Lista de hoy: lo que se compraría empezando de cero
   const N=notas(empresas(hoy),px,J),D=decidir({pos:[]},N,inf),red=(v,d)=>v==null?null:+v.toFixed(d);
   E.lista=Object.fromEntries(MOTORES.map(m=>[m,D.compra.filter(x=>x.m===m).map(({s})=>{const q=N[m].find(x=>x.s===s);return[s,inf.get(s).n,red(q.x*100,1)]})]));

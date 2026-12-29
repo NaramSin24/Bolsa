@@ -99,18 +99,20 @@ function sesion(E,d,velas,eur,div,sen,sobre,sp,c=REB0,K=COSTE){
 /* La noche del estreno pagó un 0,25 % de cambio de divisa. Si aún no ha hecho nada, rehace la salida con las comisiones de Interactive Brokers */
 function estrena(E){E.v=2;delete E.est.ib;if(E.ops.length)return;const W=CAP*E.eur0*(1-CAMBIO);
   Object.assign(E,{efe:r4(W),curva:[[E.ini,r2(W/E.eur0),r2(W),CAP]]});E.est.max=r4(W);E.plan.fondo=r2(mueveFondo(E,W,0,0,E.plan.sobre,REB0,COSTE))}
-async function main(dir,fSen,trae){
-  const A=require('./auto.js'),{sigue}=require('./motores.js'),S=require('../sistema.js');trae=trae||A.historia;
+/* Lo que rinde el fondo en la sesión d desde la última que se procesó */
+function fondoEn(h,d,fecha){const i=h.bs.findIndex(b=>dia(b)===d),j=fecha?h.bs.findLastIndex(b=>dia(b)<=nd(fecha)):i-1;if(i<0||j<0||j>=i)throw new Error('Faltan precios del S&P 500');
+  let div=0;for(const [k,v] of h.div)if(k>dia(h.bs[j])&&k<=d)div+=v;return{a:h.bs[j].c,o:h.bs[i].o,c:h.bs[i].c,div}}
+async function main(dir,fSen,trae,fx){
+  const Y=require('./yahoo.js'),{sigue}=require('./motores.js'),S=require('../sistema.js');trae=trae||Y.historia;
   const ruta=path.join(dir,'rebote.json'),E=fs.existsSync(ruta)?JSON.parse(fs.readFileSync(ruta,'utf8')):nueva(); // si está pero no se puede leer, se para: no hay que perder la cuenta
   if(E.v===1){estrena(E);fs.writeFileSync(ruta,JSON.stringify(E))}
   const dias=JSON.parse(fs.readFileSync(fSen,'utf8')).filter(x=>!E.fecha||iso(x.d)>E.fecha).sort((a,b)=>a.d-b.d);
   if(!dias.length){console.log('Rebote: ninguna sesión nueva; va por la del',E.fecha);return E}
-  const eu=await trae('EURUSD=X',true),sp=await trae('SPY'),ix=await trae('^GSPC'),H=new Map();if(!eu||!sp||!ix)throw new Error('No llegan el S&P 500 o el cambio del euro');
-  const fx=d=>{let v=null;for(const b of eu.bs){if(dia(b)>d)break;v=b.c}return v};
-  for(const x of dias){const eur=fx(x.d),k=ix.bs.findIndex(b=>dia(b)===x.d),m=S.mediaC(ix.bs,k,200);if(!(eur>0))throw new Error('No llega el cambio del euro');if(k<0||m==null)throw new Error('No llega el S&P 500 del '+iso(x.d));
+  fx=fx||await Y.cambio();const sp=await trae('SPY'),ix=await trae('^GSPC'),H=new Map();if(!sp||!ix)throw new Error('No llega el S&P 500');
+  for(const x of dias){const eur=fx(iso(x.d)),k=ix.bs.findIndex(b=>dia(b)===x.d),m=S.mediaC(ix.bs,k,200);if(!(eur>0))throw new Error('No llega el cambio del euro');if(k<0||m==null)throw new Error('No llega el S&P 500 del '+iso(x.d));
     for(const s of new Set([...E.pos,...(E.plan?E.plan.compra:[])].map(p=>p.s)))if(!H.has(s))H.set(s,await trae(s));
     const velas=s=>{const h=H.get(s);if(!h)return null;const i=h.bs.findIndex(b=>dia(b)===x.d);return i<0?null:{bs:h.bs.slice(0,i+1),i}};
-    sesion(E,x.d,velas,eur,s=>H.get(s)&&H.get(s).div.get(x.d),x.sen,ix.bs[k].c>m,A.fondoEn(sp,x.d,E.fecha));
+    sesion(E,x.d,velas,eur,s=>H.get(s)&&H.get(s).div.get(x.d),x.sen,ix.bs[k].c>m,fondoEn(sp,x.d,E.fecha));
     E.plan.para=sigue(E.fecha);E.sp={c:r2(ix.bs[k].c),m:r2(m)}}
   E.nuevas=dias.map(x=>iso(x.d)); // las sesiones de esta noche, para el correo
   E.ops=E.ops.slice(-1500);for(const k of['efe','fondo'])E[k]=r4(E[k]);E.ref=+E.ref.toFixed(7);for(const k in E.est)E.est[k]=r4(E.est[k]);

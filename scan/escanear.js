@@ -29,14 +29,14 @@ async function deDirectorio(){
 async function universo(){const a=await deNasdaq();if(a&&a.length)return a;console.log('Nasdaq no responde: uso el directorio de valores');return deDirectorio()}
 /* Velas diarias. En .a, el cierre con los dividendos sumados (empieza en 1). Las escisiones a veces vienen contadas dos veces: si ese día sale un cambio
    de más del 25 %, vale el del cierre, y si también es absurdo, ninguno */
-function barras(r,viva){const ts=r.timestamp||[],q=r.indicators.quote[0],aj=((r.indicators.adjclose||[])[0]||{}).adjclose||q.close,g=(r.meta&&r.meta.gmtoffset)||0,out=[],bien=x=>Math.abs(x-1)<=0.25;
+function barras(r){const ts=r.timestamp||[],q=r.indicators.quote[0],aj=((r.indicators.adjclose||[])[0]||{}).adjclose||q.close,g=(r.meta&&r.meta.gmtoffset)||0,out=[],bien=x=>Math.abs(x-1)<=0.25;
   const esc=new Set(Object.values((r.events||{}).splits||{}).map(e=>Math.floor((e.date+g)/86400)));let u=null,ua=null;
   for(let i=0;i<ts.length;i++)if(q.open[i]!=null&&q.high[i]!=null&&q.low[i]!=null&&q.close[i]!=null){
     const b={t:ts[i],o:q.open[i],h:q.high[i],l:q.low[i],c:q.close[i],v:q.volume[i]||0,gmt:g,a:1},a=aj[i]??null;
     if(u){const rc=b.c/u.c,ra=a!=null&&ua!=null?a/ua:rc;b.a=u.a*(esc.has(S.dia(b))&&!bien(ra)?(bien(rc)?rc:1):ra)}
     out.push(b);u=b;ua=a}
   const tp=r.meta&&r.meta.currentTradingPeriod&&r.meta.currentTradingPeriod.regular;
-  if(!viva&&u&&tp&&Date.now()/1000<tp.end&&u.t>=tp.start-3600)out.pop(); // la sesión sin cerrar no cuenta
+  if(u&&tp&&Date.now()/1000<tp.end&&u.t>=tp.start-3600)out.pop(); // la sesión sin cerrar no cuenta
   return out}
 async function diarias(sym){const j=await json(`https://query1.finance.yahoo.com/v8/finance/chart/${sym}?interval=1d&range=2y&events=split`);
   const r=j&&j.chart&&j.chart.result&&j.chart.result[0];if(!r||!r.indicators.quote[0].close)return null;
