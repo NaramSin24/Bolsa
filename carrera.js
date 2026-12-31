@@ -35,8 +35,6 @@ function participantes(j){
       if(!pos&&!movs.some(x=>x.tipo==='compra'||x.tipo==='venta')||!h.length)continue;let idx=CAP_SIS,a=K.hist.filter(x=>x.d<d0).pop()||h[0];p=[ini,...h.map(x=>{idx*=(x.v-(x.dep-a.dep))/a.v;a=x;return[x.d,idx]})]}
     L.push({id:c,n:NCTA[c],h:p,pos,ven,nota:K.fondo?'todo en el fondo':''})}
   if(reb)L.push({id:'rebote',n:'Rebote',h:[ini,...pistaReb(b)],pos:reb.pos.length,ven:reb.ops.filter(o=>o.t==='v'&&o.f>b).map(o=>o.pc),nota:reb.fondo>1?'todo en el fondo':''});
-  if(S.cortos&&!NCTA.metodo){const c=S.cortos,h=(c.hist||[]).filter(x=>x.d>=d0),v0=h.length?h[0].v:valorCfd(c);
-    L.push({id:'cortos',n:'Cortos CFD',h:[ini,...h.map(x=>[x.d,CAP_SIS*x.v/v0]),[hoyISO(),CAP_SIS*valorCfd(c)/v0]],pos:Object.keys(c.pos||{}).length,ven:(c.cerradas||[]).filter(o=>o.sal>=Date.parse(d0)).map(o=>o.eur)})}
   if(m){const c=j.carteras&&j.carteras[cualMot()];L.push({id:'motores',n:'Motores'+(motCfg().freno?' con freno':''),h:m.mo,pos:c?c.pos.length:0,ven:c?c.ops.filter(o=>o.g!=null&&o.f>b).map(o=>o.g):[],nota:c?'':'compra al cierre del '+fMot(j.prox.para)});
     L.push({id:'sp',n:'S&P 500',h:m.sp,ref:true})}
   for(const x of L){const u=new Map(x.h);x.h=[...u].sort((a,b)=>a[0]<b[0]?-1:1);x.v=x.h[x.h.length-1][1]}

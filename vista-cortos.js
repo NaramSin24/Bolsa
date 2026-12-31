@@ -10,6 +10,8 @@ function cerrarCorto(sym,px,t,motivo){const c=cfd(),p=c.pos[sym];if(!p)return;co
   const bruto=p.q*(p.px-px)/p.porEuro,e=p.q*px/p.porEuro,noches=Math.max(0,Math.round((t-p.t)/864e5));
   const g=comisionCfd(e,sym,p.q,p.porEuro)+e*p.fx+costeNoche(p.q*p.px/p.porEuro,noches);c.caja+=bruto-g;const pl=bruto-g-p.gEnt;
   c.cerradas.push({sym,ent:p.t,sal:t,eur:+pl.toFixed(2),r:pl/p.riesgo,motivo});delete c.pos[sym]}
+/* Cortos se retiró de la app: no se vigilan valores nuevos. Lo que quedara abierto sigue cerrándose por sus reglas */
+if(S.cortos&&!S.sinCortos){S.cortos.lista=[];S.sinCortos=1}
 /* Pone al día la cuenta CFD sesión a sesión */
 async function gestionCortos(){
   const c=cfd();if(!c.lista.length&&!Object.keys(c.pos).length)return 0;
