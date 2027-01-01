@@ -95,8 +95,9 @@ const barras=async(s,forma=serie)=>{const x=await pide(`https://query1.finance.y
 const cierres=r=>new Map(r.timestamp.map((t,i)=>[iso(Math.floor((t+((r.meta&&r.meta.gmtoffset)||0))/86400)),r.indicators.quote[0].close[i]]).filter(x=>x[1]!=null));
 /* Lista del S&P 500 (una clase de acciones por empresa) */
 function miembros(csv){const [cab,...L]=csv.trim().split(/\r?\n/).map(l=>[...l.matchAll(/("([^"]*)"|[^,]*)(,|$)/g)].map(m=>m[2]??m[1])),c=n=>cab.indexOf(n),vistos=new Set(),o=[];
-  for(const x of L){const s=x[c('Symbol')].replace('.','-'),k=+x[c('CIK')];if(['GOOG','FOX','NWS'].includes(s)||vistos.has(k)||!k)continue;vistos.add(k);o.push({s,n:x[c('Security')],sec:x[c('GICS Sector')],k})}
+  for(const x of L){const s=x[c('Symbol')].replace('.','-'),k=+x[c('CIK')];if(['GOOG','FOX','NWS'].includes(s)||vistos.has(k)||!k)continue;vistos.add(k);o.push({s,n:x[c('Security')],sec:x[c('GICS Sector')],sub:x[c('GICS Sub-Industry')],k})}
   return o}
+const V_CUENTAS=2; // al cambiar lo que se guarda de cada empresa, se vuelven a pedir todas
 const LISTA='https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv';
 // Empresas que cambiaron de matriz hace poco: sus cuentas del año anterior están en la antigua
 const ANTES={2115436:[34088],2012383:[1364742],2041610:[813828],2005951:[1732845,1636023]};
@@ -123,7 +124,7 @@ async function main(dir){
   await enParalelo(pedir,5,async s=>{const o=await barras(s);if(o)px.set(s,alinea(o,ses));else{sin.push(s);if(o===null)px.set(s,ses.map(()=>null))}});
   console.log('Precios',px.size,'sin precio',sin.join(' ')||'—');if(sin.length>l.length*0.05)throw new Error('Faltan demasiados precios');
   // Cuentas: todas los viernes, en cada revisión y la primera vez; el resto de días, solo las que falten
-  const todas=!gd.t||revisar.length>0||new Date(nDia(hoy)*864e5).getUTCDay()===5&&gd.t!==hoy,hechos=new Map();let mal=0;
+  const todas=!gd.t||gd.v!==V_CUENTAS||revisar.length>0||new Date(nDia(hoy)*864e5).getUTCDay()===5&&gd.t!==hoy,hechos=new Map();let mal=0;
   const fechas=[...new Set([...revisar,hoy])];
   const lista=l.filter(x=>todas||!gd.e[x.k]);
   await enParalelo(lista,4,async x=>{const e=gd.e[x.k]||{},r=[];
@@ -136,7 +137,7 @@ async function main(dir){
     for(const f of fechas)por[f]=por[f]||vale(f);
     hechos.set(x.k,por);e.cu=por[hoy]||e.cu||null;gd.e[x.k]=e});
   if(mal)console.log('La SEC no ha respondido para',mal,'empresas ('+ultimo+'): uso las cuentas guardadas o las de Yahoo');
-  if(todas&&mal<lista.length*0.1)gd.t=hoy;
+  if(todas&&mal<lista.length*0.1){gd.t=hoy;gd.v=V_CUENTAS}
   const empresas=f=>l.map(x=>{const e=gd.e[x.k]||{},por=hechos.get(x.k);let cu=por?por[f]:e.cu;if(cu&&nDia(f)-cu.F>200)cu=null;return Object.assign({},x,{fin:e.sic?esFinanciera(e.sic):x.sec==='Financials',cu})});
   // Sesión a sesión desde la última vez
   let lt=3;const letras=ses.map(s=>{const v=lt/100/252;if(irx&&irx.has(s))lt=irx.get(s);return v}); // interés de las letras a 3 meses (^IRX)

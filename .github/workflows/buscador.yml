@@ -57,6 +57,9 @@ jobs:
       - name: Tres Motores
         if: ${{ !cancelled() && steps.previo.outcome == 'success' }}
         run: node scan/motores.js "$PUB"
+      - name: Cuenta de Fundamental, que opera sola y usa las cuentas de empresas que deja Tres Motores (si hoy falla, mañana se pone al día)
+        if: ${{ !cancelled() && steps.previo.outcome == 'success' }}
+        run: node scan/fundamental.js "$PUB"
       - name: Guardar el aviso para la portada de la app
         if: ${{ !cancelled() && steps.previo.outcome == 'success' }}
         run: node scan/avisos.js "$PUB" app

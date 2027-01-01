@@ -32,7 +32,7 @@ const paquete=(title,body,pide)=>({web_push:8030,notification:{title,body,lang:'
 async function main(dir,prueba,clave=process.env.AVISOS,ms=ESPERA){
   const lee=f=>{try{return JSON.parse(fs.readFileSync(path.join(dir,f),'utf8'))}catch(e){return null}},c=abre(clave);
   if(!c){if(clave)console.error('El secreto AVISOS no es la clave que da la app');return'correo'}
-  const a=require('./avisos.js').breve({scan:lee('scan.json'),mot:lee('motores.json'),sen:lee('senales.json'),muestra:lee('muestra.json'),reb:lee('rebote.json')}),x=lee('avisos.json'),id=huella(c),ant=x&&x.id===id?x:{};
+  const a=require('./avisos.js').breve({scan:lee('scan.json'),mot:lee('motores.json'),sen:lee('senales.json'),muestra:lee('muestra.json'),reb:lee('rebote.json'),fun:lee('fundamental.json')}),x=lee('avisos.json'),id=huella(c),ant=x&&x.id===id?x:{};
   const apunta=y=>fs.writeFileSync(path.join(dir,'avisos.json'),JSON.stringify({...ant,id,...y}));
   if(!prueba&&(!a||ant.ok&&ant.f===a.f&&(ant.pide||!a.pide))){if(!ant.id)apunta({});return''} // nada que contar, o ya contado
   if(!prueba)await espera(ms);

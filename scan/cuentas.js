@@ -6,7 +6,10 @@ const FLUJOS={
   NI:['NetIncomeLoss','ProfitLoss','NetIncomeLossAvailableToCommonStockholdersBasic'],
   OI:['OperatingIncomeLoss'],
   PBT:['IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest','IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments','IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic','IncomeLossFromContinuingOperationsBeforeIncomeTaxes'],
-  CFO:['NetCashProvidedByUsedInOperatingActivities','NetCashProvidedByUsedInOperatingActivitiesContinuingOperations']};
+  CFO:['NetCashProvidedByUsedInOperatingActivities','NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'],
+  // investigación e inversiones: solo las usa Fundamental
+  RD:['ResearchAndDevelopmentExpense','ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost','ResearchAndDevelopmentExpenseSoftwareExcludingAcquiredInProcessCost'],
+  CPX:['PaymentsToAcquirePropertyPlantAndEquipment','PaymentsToAcquireProductiveAssets','PaymentsForCapitalImprovements','PaymentsToAcquireOtherPropertyPlantAndEquipment','PaymentsToAcquireOilAndGasPropertyAndEquipment','PaymentsToAcquireOtherProductiveAssets','PaymentsToAcquireMachineryAndEquipment','PaymentsToExploreAndDevelopOilAndGasProperties','PaymentsToAcquireOilAndGasProperty']};
 const SALDOS={
   A:['Assets'],EQ:['StockholdersEquity','StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest'],
   LTD:['LongTermDebt','LongTermDebtNoncurrent','LongTermDebtAndCapitalLeaseObligations'],STD:['DebtCurrent','LongTermDebtCurrent','ShortTermBorrowings']};
@@ -37,20 +40,21 @@ function cuentasSEC(hechos,hasta){
     for(const E of cierres){const r={F,E};
       for(const [k,t] of Object.entries(FLUJOS)){r[k]=null;for(let p=0;p<t.length&&r[k]==null;p++)r[k]=ttm(de(k+p),E)}
       if(r.NI==null&&r.CFO==null)continue;
+      for(const k of ['RD','CPX'])if(r[k]==null){const u=new Map();for(let p=FLUJOS[k].length-1;p>=0;p--)for(const [i,x] of de(k+p))u.set(i,x);r[k]=ttm(u,E)} // si cambió de etiqueta a mitad de año, se juntan
       for(const [k,t] of Object.entries(SALDOS)){r[k]=null;for(let p=0;p<t.length&&r[k]==null;p++){const q=[...de(k+p).values()].find(x=>Math.abs(x.f-E)<=8);if(q)r[k]=q.v}}
       // acciones medias de este periodo y del mismo periodo un año antes, las dos de la misma presentación
-      r.dA=null;for(let p=0;p<ACCIONES.length&&r.dA==null;p++){const z=[...de('SH'+p).values()],dur=x=>x.f-x.i,k=minPor(z.filter(x=>Math.abs(x.f-E)<=8),dur);if(!k)continue;
+      r.dA=r.SH=null;for(let p=0;p<ACCIONES.length&&r.dA==null;p++){const z=[...de('SH'+p).values()],dur=x=>x.f-x.i,k=minPor(z.filter(x=>Math.abs(x.f-E)<=8),dur);if(!k)continue;if(r.SH==null)r.SH=k.v;
         const ant=minPor(z.filter(x=>Math.abs(x.f-(E-364))<=12&&Math.abs(dur(x)-dur(k))<=12),x=>Math.abs(x.f-(E-364)));
         if(ant&&k.v>0&&ant.v>0&&k.v/ant.v<20&&k.v/ant.v>1/20)r.dA=k.v/ant.v-1}
       return r}}
   return null}
 /* Respaldo: series de fundamentales de Yahoo */
-const YAHOO='trailingNetIncome,trailingOperatingIncome,trailingPretaxIncome,trailingOperatingCashFlow,quarterlyTotalAssets,quarterlyStockholdersEquity,quarterlyTotalDebt,quarterlyOrdinarySharesNumber';
+const YAHOO='trailingNetIncome,trailingOperatingIncome,trailingPretaxIncome,trailingOperatingCashFlow,trailingResearchAndDevelopment,trailingCapitalExpenditure,quarterlyTotalAssets,quarterlyStockholdersEquity,quarterlyTotalDebt,quarterlyOrdinarySharesNumber';
 function cuentasYahoo(res,hasta){
   const h=dia(hasta),serie=k=>{const x=(res||[]).find(r=>r.meta.type[0]===k);return x&&x[k]?x[k].filter(Boolean).map(v=>({f:dia(v.asOfDate),v:v.reportedValue.raw})).filter(v=>v.f<h).sort((a,b)=>a.f-b.f):[]};
   const ni=serie('trailingNetIncome').pop();if(!ni||h-ni.f>VIEJAS)return null;
   const en=k=>{const x=serie(k).filter(v=>Math.abs(v.f-ni.f)<=100).pop();return x?x.v:null};
   const ac=serie('quarterlyOrdinarySharesNumber'),u=ac[ac.length-1],ant=u&&ac.find(x=>Math.abs(x.f-(u.f-364))<=20);
   return{F:ni.f,E:ni.f,NI:ni.v,OI:en('trailingOperatingIncome'),PBT:en('trailingPretaxIncome'),CFO:en('trailingOperatingCashFlow'),A:en('quarterlyTotalAssets'),EQ:en('quarterlyStockholdersEquity'),
-    LTD:en('quarterlyTotalDebt'),STD:null,dA:ant&&u.v>0&&ant.v>0&&u.v/ant.v<20&&u.v/ant.v>1/20?u.v/ant.v-1:null,y:1}}
+    RD:en('trailingResearchAndDevelopment'),CPX:en('trailingCapitalExpenditure'),SH:u?u.v:null,LTD:en('quarterlyTotalDebt'),STD:null,dA:ant&&u.v>0&&ant.v>0&&u.v/ant.v<20&&u.v/ant.v>1/20?u.v/ant.v-1:null,y:1}}
 module.exports={cuentasSEC,cuentasYahoo,YAHOO,VIEJAS};
