@@ -21,17 +21,17 @@ function riesgoAbierto(c){
     riesgo+=perdida;sin+=descubierto;
     filas.push({sym:p.sym,mon:p.mon,nivel,perdida,descubierto,parcial:resto>1e-9&&nivel!=null})}
   return{riesgo,sin,filas:filas.sort((a,b)=>b.descubierto-a.descubierto||b.perdida-a.perdida)}}
-function renderRiesgo(){
-  const c=$('riesgoCard'),r=riesgoAbierto(vCta);
+function pintaRiesgo(id,cu){
+  const c=$(id),r=riesgoAbierto(cu);
   c.style.display=r.filas.length?'':'none';if(!r.filas.length)return;
-  const cap=valorCta(vCta)||1;
-  c.innerHTML=`<div class="between"><h2>Riesgo abierto</h2><span class="mut small">${esc(NCTA[vCta])}</span></div>
+  const cap=valorCta(cu)||1;
+  c.innerHTML=`<div class="between"><h2>Riesgo abierto</h2><span class="mut small">${esc(NCTA[cu])}</span></div>
     <div class="kv mt"><span>Si saltan todos los stops</span><b class="${r.riesgo?'down':''}">${r.riesgo?'−':''}${eur(r.riesgo)} · ${(r.riesgo*100/cap).toFixed(1).replace('.',',')} %</b></div>
     <div class="kv"><span>Valor sin stop</span><b class="${r.sin?'warn':''}">${eur(r.sin)} · ${(r.sin*100/cap).toFixed(1).replace('.',',')} %</b></div>`+
     r.filas.map(f=>`<div class="it" data-sym="${esc(f.sym)}"><div class="tx"><b>${esc(f.sym)}</b><span>${f.nivel==null?'<span class="warn">Sin stop</span>':'Stop en '+money(f.nivel,f.mon)+(f.parcial?' · <span class="warn">solo cubre una parte</span>':'')}</span></div>
       <div class="vl"><b class="${f.nivel==null?'warn':f.perdida?'down':''}">${f.nivel==null?eur(f.descubierto):(f.perdida?'−':'')+eur(f.perdida)}</b></div></div>`).join('')+
     '<p class="mut small" style="margin:8px 0 0">Desde el precio actual. Con un hueco de apertura podrías perder más. No incluye comisiones ni la cuenta CFD.</p>'}
-$('riesgoCard').onclick=e=>{const it=e.target.closest('.it');if(it)abrirGrafico(it.dataset.sym)};
+['riesgoCard','gRie'].forEach(id=>$(id).onclick=e=>{const it=e.target.closest('.it');if(it)abrirGrafico(it.dataset.sym)});
 
 /* ---------- Mapa de calor ---------- */
 function renderCalor(){
@@ -86,5 +86,5 @@ $('cmpRan').onclick=e=>{const r=e.target.dataset.r;if(r){cmpRango=r;renderCmp()}
 
 /* ---------- Enganche con las vistas ---------- */
 {const car=renderCar,mer=renderMer;
-renderCar=function(){car();renderRiesgo()};
+renderCar=function(){car();pintaRiesgo('riesgoCard','')};
 renderMer=function(){mer();renderCalor();renderCmp()};}

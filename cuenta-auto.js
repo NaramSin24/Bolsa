@@ -30,14 +30,15 @@ function hechoAuto(j){
   const L=j.ops.filter(o=>o.f===j.fecha),una=(q,s)=>accs(q)+' de '+esc(s),de=t=>L.filter(o=>o.t===t);
   const x=[...de('c').map(o=>`Compró ${una(o.q,o.s)} a ${money(o.p,'USD')}, con el stop en ${money(o.st,'USD')}.`),...de('v').map(o=>`Vendió ${una(o.q,o.s)}: <span class="${cls(o.pc)}">${pct(o.pc,1)}</span> (${esc(o.m)}).`),...(j.fallidas||[]).map(([s,r,t])=>`No ${t==='v'?'vendió':'compró'} ${esc(s)}: ${esc(r)}.`)];
   return x.length?`<h3 class="mt">Última sesión</h3>`+x.map(t=>`<p class="small" style="margin:6px 0 0">${t}</p>`).join(''):''}
-/* Tarjeta de la pestaña Sistema */
+/* La cuenta, en la pantalla de Sistema */
 function pintaAuto(){
-  const kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`,j=aut,mal=autMal?`<div class="aviso">No se ha podido poner al día: ${esc(autMal)}.</div>`:'';
-  if(!j){$('gCta').innerHTML=`<h2>Cuenta de Sistema</h2><p class="mut small" style="margin:8px 0 0">${S.auto?'Empieza con 10.000 € en el próximo cierre.':'Todavía no llegan los datos. Prueba en un rato.'}</p>`+mal;return}
-  const v=valorCta('auto'),g=(v/CAP_SIS-1)*100,viejo=Date.now()-Date.parse(j.fecha)>5*864e5,ult=(j.sen||[])[(j.sen||[]).length-1],caja=cajaAuto();
+  const j=aut,mal=autMal?`<div class="aviso">No se ha podido poner al día: ${esc(autMal)}.</div>`:'';
+  if(!j){$('gCta').innerHTML=`<h2>Cuenta de Sistema</h2><p class="mut small" style="margin:8px 0 0">${S.auto?'Empieza con 10.000 € en el próximo cierre.':'Todavía no llegan los datos. Prueba en un rato.'}</p>`+mal;$('gRie').style.display='none';return}
+  const v=valorCta('auto'),r=resumen('auto'),col=x=>`<span class="${cls(Math.round(x))}">${masE(x)}</span>`,viejo=Date.now()-Date.parse(j.fecha)>5*864e5,ult=(j.sen||[])[(j.sen||[]).length-1],caja=cajaAuto();
   $('gCta').innerHTML=`<div class="between"><h2>Cuenta de Sistema</h2><span class="mut small">cierre del ${fNum(j.fecha)}</span></div>
-    <p class="mut small" style="margin:6px 0 8px">Cada noche busca lo que ha roto con volumen y te pide permiso aquí para comprarlo al abrir. También para vender, si una acción acaba la semana por debajo de su media de 50 sesiones. El stop de cada compra ya va autorizado con ella.</p>
-    ${kv('Valor',eur(v))+kv('Resultado',`<span class="${cls(Math.round(g*100))}">${pct(g)}</span>`)+(j.fondo?kv('En el fondo del S&P 500',eur(j.efe))+kv('Ganancia del fondo, menos comisiones',`<span class="${cls(j.fondo.g-j.fondo.c)}">${eur(j.fondo.g-j.fondo.c)}</span>`):kv('Efectivo disponible',eur(j.efe)))}${viejo?'<div class="aviso">Los datos tienen varios días: revisa en GitHub la tarea «Buscador».</div>':''}`+mal+
+    <div style="font-size:30px;font-weight:800;margin:4px 0 6px" class="num">${eur(v,0)}</div>
+    ${kvR('Desde el '+fNum(j.curva[0][0]),gana(v-CAP_SIS,CAP_SIS))+kvR('Última sesión',col(r.dia))+kvR('En acciones',eur(r.largo,0))+(j.fondo?kvR('En el fondo del S&P 500',eur(j.efe,0))+kvR('Ganancia del fondo, menos comisiones',col(j.fondo.g-j.fondo.c)):kvR('En efectivo',eur(j.efe,0)))}
+    <p class="mut small" style="margin:8px 0 0">Cada noche busca lo que ha roto con volumen y te pide permiso para comprarlo al abrir. También para vender, si una acción acaba la semana por debajo de su media de 50 sesiones. El stop de cada compra ya va autorizado con ella.</p>${viejo?'<div class="aviso">Los datos tienen varios días: revisa en GitHub la tarea «Buscador».</div>':''}`+mal+
     (caja?`<h3 class="mt">${enPlazo()?'Próxima':'Última'} apertura</h3>`+caja:'')+
     (j.pos.length?'<h3 class="mt">Posiciones</h3>'+filasPos('auto'):'<p class="mut small" style="margin:10px 0 0">Sin posiciones todavía.</p>')+hechoAuto(j)+
-    (ult?`<p class="mut small" style="margin:10px 0 0">${ult.sen.length?'Señales del último cierre: '+ult.sen.map(([s,r])=>`${esc(s)} (${r?esc(r):'pide permiso'})`).join(', ')+'.':'En el último cierre no rompió ninguna acción que cumpla los filtros.'}</p>`:'')}
+    (ult?`<p class="mut small" style="margin:10px 0 0">${ult.sen.length?'Señales del último cierre: '+ult.sen.map(([s,r])=>`${esc(s)} (${r?esc(r):'pide permiso'})`).join(', ')+'.':'En el último cierre no rompió ninguna acción que cumpla los filtros.'}</p>`:'');pintaRiesgo('gRie','auto')}

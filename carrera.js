@@ -23,7 +23,7 @@ function deMercado(j,b){
   const t1=C[0][0],s=ult(C,b),base=s?s[k]/fx(s[0]):C[0][3]/fx(t1),eurDe=(v,f)=>CAP_SIS*(v/fx(f))/base;
   // su cartera descuenta un 0,2 % por operación: aquí se cambia por las comisiones de Ajustes
   const mas=j.carteras[q].ops.filter(o=>!s||o.f>s[0]).map(o=>{const v=eurDe(Math.abs(o.i),o.f);return[o.f,comision(v)+v*(num(S.cfg.fx)+num(S.cfg.slip))/100-v*0.002]});
-  return{sp,mo:M.slice(i0).map(x=>{const u=ult(C,x[0]);return[x[0],!u||x[0]<t1?CAP_SIS:eurDe(u[k],x[0])-mas.reduce((a,o)=>a+(o[0]<=x[0]?o[1]:0),0)]})}}
+  return{sp,de:v=>eurDe(v,M[M.length-1][0]),mo:M.slice(i0).map(x=>{const u=ult(C,x[0]);return[x[0],!u||x[0]<t1?CAP_SIS:eurDe(u[k],x[0])-mas.reduce((a,o)=>a+(o[0]<=x[0]?o[1]:0),0)]})}}
 /* Participantes: {id,n,h:[[fecha,valor]],pos,ven:[ganancias]} */
 function participantes(j){
   const {d:d0,b}=S.carrera||(S.carrera=salida()),L=[],m=deMercado(j,b),ini=[m?m.sp[0][0]:b,CAP_SIS];
@@ -36,7 +36,7 @@ function participantes(j){
     L.push({id:c,n:NCTA[c],h:p,pos,ven,nota:K.fondo?'todo en el fondo':''})}
   if(reb)L.push({id:'rebote',n:'Rebote',h:[ini,...pistaReb(b)],pos:reb.pos.length,ven:reb.ops.filter(o=>o.t==='v'&&o.f>b).map(o=>o.pc),nota:reb.fondo>1?'todo en el fondo':''});
   if(fun)L.push({id:'fundamental',n:'Fundamental',h:[ini,...pistaFun(b)],pos:fun.metodo.pos.length+(fun.metodo.eu>0?1:0),ven:fun.metodo.ops.filter(o=>o.t==='v'&&o.f>b).map(o=>o.g),nota:notaFun()});
-  if(m){const c=j.carteras&&j.carteras[cualMot()];L.push({id:'motores',n:'Motores'+(motCfg().freno?' con freno':''),h:m.mo,pos:c?c.pos.length:0,ven:c?c.ops.filter(o=>o.g!=null&&o.f>b).map(o=>o.g):[],nota:c?'':'compra al cierre del '+fMot(j.prox.para)});
+  if(m){const c=j.carteras&&j.carteras[cualMot()];L.push({id:'motores',n:'Tres Motores'+(motCfg().freno?' con freno':''),h:m.mo,pos:c?c.pos.length:0,ven:c?c.ops.filter(o=>o.g!=null&&o.f>b).map(o=>o.g):[],nota:c?'':'compra al cierre del '+fMot(j.prox.para)});
     L.push({id:'sp',n:'S&P 500',h:m.sp,ref:true})}
   for(const x of L){const u=new Map(x.h);x.h=[...u].sort((a,b)=>a[0]<b[0]?-1:1);x.v=x.h[x.h.length-1][1]}
   return L.sort((a,b)=>b.v-a.v)}
@@ -46,15 +46,15 @@ async function pintaCarrera(){
   $('carLista').innerHTML=L.map(x=>{const g=(x.v/CAP_SIS-1)*100,gan=(x.ven||[]).filter(v=>v>0).length;
     const sub=x.ref?'referencia, con dividendos':[x.pos?x.pos+(x.pos>1?' posiciones':' posición'):x.nota||'en efectivo',x.ven.length?`${x.ven.length} cerrada${x.ven.length>1?'s':''}, ${Math.round(gan*100/x.ven.length)} % ganan`:''].filter(Boolean).join(' · ');
     return`<div class="it" data-ir="${x.id}"><div style="width:22px;text-align:center;font-weight:800;color:${COLOR[x.id]}">${x.ref?'–':puesto(x)}</div><div class="tx"><b>${esc(x.n)}</b><span>${esc(sub)}</span></div><div class="vl"><b>${eur(x.v,0)}</b><span class="${cls(Math.round(g*10))}">${pct(g,1)}</span></div></div>`}).join('');
-  $('carNota').innerHTML=`Desde el ${fDia(S.carrera.d+'T12:00:00')}, con 10.000 € cada uno, en euros y con las comisiones de Ajustes${S.cfg.com.modo==='ibkr'?', que son las de Interactive Brokers':''}. Sistema, Motores, Rebote, Fundamental y el S&P 500 se actualizan al cierre de cada sesión; Motores y el S&P 500 cobran los dividendos sin retención. El dinero sin invertir de Sistema${NCTA.metodo?', Método':''} y Rebote está en un fondo del S&P 500. Rebote tiene la cuenta en dólares y solo paga el cambio al empezar.`+(j&&j.mercado?'':' <span class="warn">No llegan los datos de Motores ni del S&P 500.</span>');
+  $('carNota').innerHTML=`Desde el ${fDia(S.carrera.d+'T12:00:00')}, con 10.000 € cada uno, en euros y con las comisiones de Ajustes${S.cfg.com.modo==='ibkr'?', que son las de Interactive Brokers':''}. Sistema, Tres Motores, Rebote, Fundamental y el S&P 500 se actualizan al cierre de cada sesión; Tres Motores y el S&P 500 cobran los dividendos sin retención. El dinero sin invertir de Sistema${NCTA.metodo?', Método':''} y Rebote está en un fondo del S&P 500. Rebote tiene la cuenta en dólares y solo paga el cambio al empezar.`+(j&&j.mercado?'':' <span class="warn">No llegan los datos de Tres Motores ni del S&P 500.</span>');
   if(carC){carC.remove();carC=null}$('carGraf').style.display='none';$('carLey').innerHTML='';
   if(!L.some(x=>x.h.length>2)||!L.some(x=>x.h.some(p=>Math.abs(p[1]-CAP_SIS)>=1))){$('carLey').textContent='El gráfico aparecerá tras la primera sesión.';return}
   $('carGraf').style.display='block';$('carGraf').innerHTML='';
   carC=LightweightCharts.createChart($('carGraf'),{height:230,layout:{background:{type:'solid',color:'transparent'},textColor:'#8aa0b3',fontSize:11},grid:{vertLines:{color:'#1c2f40'},horzLines:{color:'#1c2f40'}},rightPriceScale:{borderColor:'#24394c'},timeScale:{borderColor:'#24394c'},handleScroll:{vertTouchDrag:false},localization:{locale:'es-ES',priceFormatter:p=>Math.round(p).toLocaleString('es-ES',{useGrouping:'always'})}});
   for(const x of L)carC.addLineSeries({color:COLOR[x.id],lineWidth:x.ref?1.5:2,lineStyle:x.ref?2:0,priceLineVisible:false,lastValueVisible:false}).setData(x.h.map(([time,value])=>({time,value})));
   carC.timeScale().fitContent();$('carLey').innerHTML=L.map(x=>`<span><i style="background:${COLOR[x.id]}"></i>${esc(x.n)}</span>`).join('')}
-$('carLista').onclick=e=>{const it=e.target.closest('.it');if(!it)return;const c=it.dataset.ir;if(c==='sp')return abrirGrafico('^GSPC');if(c==='motores')return show('vMot');if(c==='rebote')return show('vReb');if(c==='fundamental')return show('vFun');if(c==='auto')return show('vMet');if(c==='cortos')return show('vCor');vCta=c;show('vCar')};
-$('carReset').onclick=()=>{if(!confirm('¿Empezar de cero? Todos los sistemas vuelven a 10.000 € y se borran sus posiciones y operaciones. Motores, Rebote y Fundamental siguen su curso y se comparan desde hoy. Tu cartera, tus listas y tus ajustes no cambian.'))return;
+$('carLista').onclick=e=>{const it=e.target.closest('.it');if(it)it.dataset.ir==='sp'?abrirGrafico('^GSPC'):abreCuenta(it.dataset.ir)};
+$('carReset').onclick=()=>{if(!confirm('¿Empezar de cero? Todos los sistemas vuelven a 10.000 € y se borran sus posiciones y operaciones. Tres Motores, Rebote y Fundamental siguen su curso y se comparan desde hoy. Tu cartera, tus listas y tus ajustes no cambian.'))return;
   S.cuentas={};S.ordenes=S.ordenes.filter(o=>!o.cta);S.movs=S.movs.filter(m=>!m.cta);for(const k of Object.keys(S.eventos))if(/^\w{2,}:[sd]:/.test(k))delete S.eventos[k];
   if(S.sis)Object.assign(S.sis,{pos:{},cerradas:[]});const x=cfdMod();if(S.priv)S.priv.largos={};if(x)Object.assign(x,{pos:{},cerradas:[],caja:x.ini});
   if(S.cortos)Object.assign(S.cortos,{pos:{},cerradas:[],caja:CORTO0.capital,hist:[]});

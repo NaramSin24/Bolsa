@@ -2,7 +2,7 @@
 
 Simulador de bolsa con dinero virtual: órdenes a mercado, limitadas, stop, stop limitada y stop dinámico, stop loss y take profit, comisiones, cambio de divisa, dividendos, splits, ventas en corto y gráficos con indicadores.
 
-Cada sistema tiene su propia cuenta de 10.000 € y la clasificación de Resultados los compara en euros, con las mismas comisiones (las de Interactive Brokers, en `costes.js`) y frente al S&P 500.
+Cada sistema tiene su propia cuenta de 10.000 €. Cartera enseña lo que vale y lo que gana cada una, «Métodos» explica qué hace cada sistema y abre su pantalla, y la clasificación de Resultados los compara en euros, con las mismas comisiones (las de Interactive Brokers, en `costes.js`) y frente al S&P 500.
 
 Cada noche GitHub Actions analiza las acciones de EE. UU. y publica el resultado en la rama `datos`:
 

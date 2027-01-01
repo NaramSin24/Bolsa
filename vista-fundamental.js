@@ -1,4 +1,4 @@
-/* Pestaña Fundamental. La cuenta se lleva sola cada noche en GitHub (scan/fundamental.js → fundamental.json); aquí se lee y se enseña */
+/* Pantalla de Fundamental. La cuenta se lleva sola cada noche en GitHub (scan/fundamental.js → fundamental.json); aquí se lee y se enseña */
 const FUN_URL='https://raw.githubusercontent.com/NaramSin24/Bolsa/datos/fundamental.json',FUN_KEY='bolsa_fundamental';
 let fun=null,funT=0,funC=null,funTodas=false;
 const valeFun=j=>!!(j&&j.v&&j.curva&&j.curva.length&&j.metodo&&j.prox);

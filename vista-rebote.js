@@ -1,4 +1,4 @@
-/* Pestaña Rebote. El sistema opera solo cada noche en GitHub (scan/rebote.js → rebote.json); aquí se lee y se enseña */
+/* Pantalla de Rebote. El sistema opera solo cada noche en GitHub (scan/rebote.js → rebote.json); aquí se lee y se enseña */
 const REB_URL='https://raw.githubusercontent.com/NaramSin24/Bolsa/datos/rebote.json',REB_KEY='bolsa_rebote';
 let reb=null,rebT=0,rebC=null;
 const valeReb=j=>!!(j&&j.v&&j.curva&&j.curva.length&&j.plan);

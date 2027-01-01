@@ -22,7 +22,7 @@ function cajaAuto(){
       (!plazo?'':filaB(x.r==='si'?bPerm(id,0,'Cambiar a no'):x.r==='no'?bPerm(id,1,'Cambiar a autorizar'):bPerm(id,1,'Autorizar',1)+bPerm(id,0,'No')))}).join('');
   return filas+(plazo&&falta>1?`<div class="row" style="padding-top:12px">${bPerm('auto:*',1,falta===L.length?'Autorizar todas':'Autorizar las '+falta+' que faltan')}</div>`:'')+
     `<p class="small" style="margin:10px 0 0">${!plazo?'La bolsa ya ha abierto: esta noche verás el resultado.':falta?`Tienes hasta el <b>${cuando}</b>, cuando abre la bolsa. Lo que no contestes no se hace.`:L.some(x=>x.r==='si')?`Lo autorizado se hará al abrir la bolsa, el ${cuando}. Hasta entonces puedes cambiarlo.`:`No se hará nada. Puedes cambiarlo hasta el ${cuando}.`}</p>`}
-/* Las de Método, con sus botones. El módulo la enseña también en su pestaña */
+/* Las de Método, con sus botones. El módulo la enseña también en su pantalla */
 function cajaMod(){return propMod().map(x=>{const c=x.lado==='compra';
   return filaPerm(x.sym,x.lado,x.cambia?'<span class="tag">ha cambiado</span>':'',`${accs(x.q)} si ${c?'sube':'baja'} a ${money(x.px,x.mon)}, unos ${eur(x.eur,0)}`,`Stop ${money(x.stop,x.mon)}; si salta, perderías unos ${eur(x.riesgo,0)}`,'border:0;padding-bottom:8px')+
     filaB(bPerm(x.id,1,'Autorizar',1)+bPerm(x.id,0,'No'))}).join('')}

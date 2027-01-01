@@ -73,7 +73,9 @@ label{display:block;font-size:12px;font-weight:600;color:var(--mut);margin:12px 
 .it .vl span{font-size:12px}
 .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:var(--card2);color:var(--mut);margin-left:4px;vertical-align:1px}
 .tag.c{background:#26c28122;color:var(--up)}.tag.v{background:#ef535022;color:var(--down)}
-.it .tx span span{display:inline;font-size:inherit}.it .tx span span.up{color:var(--up)}.it .tx span span.down{color:var(--down)}
+.it .tx span span{display:inline;font-size:inherit}.it .tx span span.up{color:var(--up)}.it .tx span span.down{color:var(--down)}.it .tx span span.warn{color:var(--warn)}
+.it .ic{flex:none;width:26px;text-align:center;font-size:20px}
+.it.ir::after{content:'›';flex:none;color:var(--mut);font-size:20px;line-height:1;margin-left:-2px}.it.ir.ab::after{transform:rotate(90deg)}
 .it .tx b .tag{display:inline-block;font-size:11px;vertical-align:middle;margin-top:-2px}.it .tx b .tag.c{color:var(--up)}.it .tx b .tag.v{color:var(--down)}
 .vacio{text-align:center;padding:24px 8px;color:var(--mut)}
 table{width:100%;border-collapse:collapse;font-size:13px}
@@ -100,13 +102,15 @@ tr:last-child td{border-bottom:0}
 
 /* Navegación y hojas */
 nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#0f1d29;border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + var(--sab))}
-nav button{flex:1;background:transparent;border:0;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;padding:5px 1px}
+nav button{flex:1;background:transparent;border:0;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;padding:5px 1px}
+nav button:not(.b){display:none} /* los de los métodos, también el que añade el módulo privado: se abren desde «Métodos» */
 nav button .i{font-size:19px;line-height:1}
-nav:has(button:nth-child(8)) button{font-size:9.7px}
-nav:has(button:nth-child(9)) button{font-size:9.3px;padding:5px 0}
 nav button.on{color:var(--ac)}
 nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--warn);color:#000;font-size:10px;border-radius:99px;padding:0 5px}
 .view{display:none}.view.on{display:block}
+#vCar.on{display:flex;flex-direction:column;gap:12px}#vCar>.card{margin:0}#vCar>#permCard{order:-2}#vCar>#novCard.ya{order:-1} /* .ya: se ha abierto desde la notificación */
+#hero{scroll-margin-top:calc(60px + var(--sat))}#vDet{margin-bottom:12px}
+#bAtras{width:40px;height:40px;margin:-1px -5px -1px -15px}header .tit{display:flex;align-items:center;flex:none}header .row{min-width:0}#estado{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .modal{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:20}
 .modal.on{display:flex}
 .sheet{background:var(--bg);border-radius:18px 18px 0 0;width:100%;max-width:760px;max-height:95vh;overflow:auto;padding:12px 14px calc(18px + var(--sab));border-top:1px solid var(--line)}
@@ -120,7 +124,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 </head>
 <body>
 <header>
-  <h1 id="tit">Cartera</h1>
+  <div class="tit"><button class="ico" id="bAtras" aria-label="Volver" style="display:none"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg></button><h1 id="tit">Cartera</h1></div>
   <div class="row fit" style="gap:2px">
     <span class="mut small" id="estado"></span>
     <button class="ico" id="bAct" aria-label="Actualizar">↻</button>
@@ -131,9 +135,9 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <main>
   <!-- CARTERA -->
   <section id="vCar" class="view on">
-    <div class="card" id="permCard" style="display:none;margin-bottom:14px"></div>
-    <div class="card" id="novCard" style="display:none;margin:0 0 14px"></div>
-    <div class="chips" id="cChips" style="margin-bottom:10px"></div>
+    <div class="card" id="permCard" style="display:none"></div>
+    <div class="card" id="ctasCard"></div>
+    <div class="card" id="novCard" style="display:none"></div>
     <div class="card" id="hero"></div>
     <div class="card" id="posCard"></div>
     <div class="card" id="riesgoCard" style="display:none"></div>
@@ -166,7 +170,7 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
   <!-- RESULTADOS -->
   <section id="vRes" class="view">
     <div class="card"><div class="between"><h2>Clasificación</h2><button class="sm fit" id="carReset">Empezar de cero</button></div><div id="carLista"></div><div id="carGraf" style="height:230px;margin-top:10px;display:none"></div><div class="leyenda" id="carLey"></div><p class="mut small" id="carNota" style="margin:8px 0 0"></p></div>
-    <div class="chips" id="rChips" style="margin:14px 0 10px"></div>
+    <h3 style="margin:20px 2px 6px">Detalle de cada cuenta</h3><div class="chips" id="rChips"></div><p class="mut small" style="margin:6px 2px 10px">El de Tres Motores, Rebote y Fundamental está en su pantalla, dentro de «Métodos».</p>
     <div class="card"><div class="between"><h2 id="resTit">Tu cartera frente al índice</h2><select id="bench" class="fit" style="width:auto;padding:5px 8px;font-size:13px"></select></div>
       <div id="eqChart" style="height:230px;margin-top:8px"></div><div class="leyenda" id="eqLey"></div></div>
     <div class="card"><h2>Estadísticas</h2><div id="stats" class="mt"></div></div>
@@ -175,9 +179,16 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
   </section>
 
   <!-- MÉTODOS -->
+  <section id="vMts" class="view"></section>
+
+  <!-- CUENTA QUE SE LLEVA EN EL MÓVIL: la de «Sistema a mano» o, encima de su pantalla, la del módulo privado -->
+  <section id="vDet" class="view"><div class="card" id="detCta"></div><div class="card" id="detPos"></div><div class="card" id="detRie"></div></section>
+
+  <!-- SISTEMA -->
   <section id="vMet" class="view">
-    <div class="card" id="gReg"></div>
     <div class="card" id="gCta"></div>
+    <div class="card" id="gRie" style="display:none"></div>
+    <div class="card" id="gReg"></div>
     <div class="card"><div class="between"><h2>Elegir a mano</h2><button class="sm fit" id="wNuevo">Añadir</button></div><p class="mut small" style="margin:6px 0 0">Opcional. Lo que vigiles aquí se compra en otra cuenta de 10.000 €, «Sistema a mano», para ver si tu criterio mejora al de Sistema. <span id="wCta"></span></p><div id="wLista"></div></div>
     <div class="card"><div class="between"><h2>Buscador de acciones</h2><button class="sm fit" id="bqReset">Filtros del sistema</button></div>
       <p class="mut small" style="margin:6px 0">Acciones de EE. UU. desde 1.000 millones de capitalización que negocian al menos 5 millones de dólares al día, analizadas cada noche.</p>
@@ -350,12 +361,14 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 </main>
 
 <nav>
-  <button data-v="vCar" class="on"><span class="i">💼</span>Cartera<span class="badge" id="nPerm" style="display:none"></span></button>
-  <button data-v="vMer"><span class="i">🔎</span>Mercado</button>
-  <button data-v="vOrd"><span class="i">📋</span>Órdenes<span class="badge" id="nPend" style="display:none"></span></button>
-  <button data-v="vRes"><span class="i">📊</span>Resultados</button>
+  <button data-v="vCar" class="b on"><span class="i">💼</span>Cartera<span class="badge" id="nPerm" style="display:none"></span></button>
+  <button data-v="vMer" class="b"><span class="i">🔎</span>Mercado</button>
+  <button data-v="vOrd" class="b"><span class="i">📋</span>Órdenes<span class="badge" id="nPend" style="display:none"></span></button>
+  <button data-v="vRes" class="b"><span class="i">📊</span>Resultados</button>
+  <button data-v="vMts" class="b"><span class="i">🧠</span>Métodos</button>
+  <!-- Uno por método, escondidos: los tocan las listas de «Métodos» y Cartera (vista-cuentas.js) -->
   <button data-v="vMet"><span class="i">🧭</span>Sistema</button>
-  <button data-v="vMot"><span class="i">✈️</span>Motores</button>
+  <button data-v="vMot"><span class="i">✈️</span>Tres Motores</button>
   <button data-v="vReb"><span class="i">🏀</span>Rebote</button>
   <button data-v="vFun"><span class="i">🧮</span>Fundamental</button>
 </nav>
@@ -460,11 +473,11 @@ nav .badge{position:absolute;margin-left:18px;margin-top:-4px;background:var(--w
 <script src="metodos.js"></script>
 <script src="sistema.js"></script>
 <script>
-const APP_VER='22 · 1 ene 2027';
+const APP_VER='23 · 1 ene 2027';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
-const eur=(n,d=2)=>(+n||0).toLocaleString('es-ES',{style:'currency',currency:'EUR',minimumFractionDigits:d,maximumFractionDigits:d});
+const eur=(n,d=2)=>(+n||0).toLocaleString('es-ES',{style:'currency',currency:'EUR',useGrouping:'always',minimumFractionDigits:d,maximumFractionDigits:d});
 const money=(n,c,d=2)=>{c=c==='GBp'?'GBp':c||'EUR';if(c==='GBp')return(+n||0).toLocaleString('es-ES',{maximumFractionDigits:2})+' p';try{return(+n||0).toLocaleString('es-ES',{style:'currency',currency:c,minimumFractionDigits:d,maximumFractionDigits:d})}catch(e){return(+n).toFixed(d)+' '+c}};
 const pct=(n,d=2)=>{n=+(+n||0).toFixed(d)||0;return(n>0?'+':'')+n.toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d})+' %'}; // sin «-0,0 %»
 const qf=q=>(+q).toLocaleString('es-ES',{maximumFractionDigits:4});
@@ -719,7 +732,7 @@ async function actualizar(manual){
   const syms=[...new Set([...todasPos().map(p=>p.sym),...S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.sym),...S.alertas.filter(a=>a.on).map(a=>a.sym),...(verMer?[...S.watch,...IND.map(x=>x[0])]:[])])]
     .filter(s=>!S.info[s]||Date.now()-(S.info[s].act||0)>45e3);
   let ok=0;const cola=[...syms];
-  await Promise.all([cargarAuto(manual).then(pintaPermisos),cargarNov(manual).then(pintaNov),cargarMot(),cargarReb(),...[1,2,3,4].map(async()=>{while(cola.length){const s=cola.shift();if(await cotizar(s))ok++}})]);
+  await Promise.all([cargarAuto(manual).then(pintaPermisos),cargarNov(manual).then(pintaNov),...[cargarMot,cargarReb,cargarFun].map(f=>f().then(pintaCuentas)),...[1,2,3,4].map(async()=>{while(cola.length){const s=cola.shift();if(await cotizar(s))ok++}})]);
   for(const m of new Set(todasPos().map(p=>p.mon).concat(S.ordenes.filter(o=>o.estado==='pendiente').map(o=>o.mon))))await tasa(m);
   let ej=0,ev=0;try{ponFondo()}catch(e){console.log(e)}try{ej=await revisarOrdenes()}catch(e){console.log(e)}try{ev=await revisarEventos()}catch(e){console.log(e)}
   try{ej+=await gestionSistema();if(await buscarEntradas()){ej+=await revisarOrdenes();ej+=await gestionSistema()}}catch(e){console.log(e)}
@@ -745,9 +758,9 @@ function comprobarAlertas(){for(const a of S.alertas.filter(x=>x.on)){const i=S.
   if(a.cond==='>'?i.precio>=a.precio:i.precio<=a.precio){a.on=false;a.tFin=Date.now();setTimeout(()=>toast('🔔 '+a.sym+' '+(a.cond==='>'?'ha superado':'ha bajado de')+' '+money(a.precio,i.mon)),400)}}}
 
 /* ================= Vista Cartera ================= */
-let vCta=''; // cuenta que se está viendo en Cartera y Resultados
+let vCta=''; // cuenta elegida en Resultados
 const pintaChips=id=>$(id).innerHTML=ctas().map(c=>`<button class="chip${c===vCta?' on':''}" data-c="${c}">${esc(NCTA[c])}</button>`).join('');
-['cChips','rChips'].forEach(id=>$(id).onclick=e=>{const b=e.target.closest('.chip');if(b){vCta=b.dataset.c;renderAll()}});
+$('rChips').onclick=e=>{const b=e.target.closest('.chip');if(b){vCta=b.dataset.c;renderAll()}};
 /* Filas de posiciones de una cuenta */
 function filasPos(c){const total=valorCta(c);return Object.values(cta(c).pos).sort((a,b)=>Math.abs(valorPos(b))-Math.abs(valorPos(a))).map(p=>{
     const i=p.r?{}:S.info[p.sym]||{},q=cantidad(p.sym,c),v=valorPos(p),k=costePos(p),g=q>0?v-k:-k-(-v),gp=k?g*100/Math.abs(k):0,med=Math.abs(p.lotes.reduce((s,l)=>s+l.q*l.p,0)/q);
@@ -758,16 +771,15 @@ function filasPos(c){const total=valorCta(c);return Object.values(cta(c).pos).so
 const cortosDe=c=>c==='metodo'&&cfdMod()?Object.entries(cfdMod().pos||{}):[];
 const filasCfd=c=>cortosDe(c).map(([s,x])=>{const g=x.q*(x.px-x.ult)/x.porEuro;return`<div class="it" data-sym="${esc(s)}"><div class="tx"><b>${esc(s)}<span class="tag v">CORTO CFD</span></b><span>${qf(x.q)} × ${money(x.px,x.mon)}</span><span>Ahora ${money(x.ult,x.mon)}</span></div>
       <div class="vl"><b>${eur(x.q*x.ult/x.porEuro)}</b><span class="${cls(g)}">${g>=0?'+':''}${eur(g)}</span></div></div>`}).join('');
+/* Arriba, una línea por cuenta (vista-cuentas.js); debajo, «Mi cartera» entera */
 function renderCar(){
-  if(!ctas().includes(vCta))vCta='';pintaChips('cChips');
-  const K=cta(vCta),r=resumen(vCta),val=valorCta(vCta),ganTot=val-K.depositos,cfdV=val-r.capital,F=K.fondo;pintaPermisos();pintaNov();
-  $('hero').innerHTML=`<div class="between"><h3 style="color:#b9cde0">${vCta?esc(NCTA[vCta]):'Valor de la cuenta'}</h3><span class="small" style="color:#b9cde0">desde ${fDia(K.inicio)}</span></div>
+  const r=resumen(),val=valorCta(),g=val-S.depositos;pintaPermisos();pintaCuentas();pintaNov();
+  $('hero').innerHTML=`<div class="between"><h3 style="color:#b9cde0">${NCTA['']}</h3><span class="small" style="color:#b9cde0">desde ${fDia(S.inicio)}</span></div>
     <div class="big num">${eur(val)}</div>
-    <div class="num ${cls(ganTot)}" style="font-weight:700">${ganTot>=0?'+':''}${eur(ganTot)} (${pct(ganTot*100/(K.depositos||1))}) en total</div>
-    <div class="kpis"><div><span>${K.fija?'Última sesión':'Hoy'}</span><b class="${cls(r.dia)}">${r.dia>=0?'+':''}${eur(r.dia)}</b></div><div><span>${F?'En el fondo':'Disponible'}</span><b>${eur(r.disponible)}</b></div><div><span>${F?'En acciones':'Invertido'}</span><b>${eur(r.largo)}</b></div></div>
-    ${r.reservado?`<div class="small" style="color:#b9cde0;margin-top:8px">${eur(r.reservado)} reservados para órdenes de compra pendientes.</div>`:''}${cfdV?`<div class="small" style="color:#b9cde0;margin-top:8px">Incluye ${eur(cfdV)} de su cuenta de cortos.</div>`:''}${F?`<div class="small" style="color:#b9cde0;margin-top:8px">El dinero sin invertir está en un fondo del S&P 500. Hasta ahora ${F.g<0?'ha perdido':'ha ganado'} ${eur(Math.abs(F.g))}, con ${eur(F.c)} de comisiones.</div>`:''}`;
-  $('posCard').innerHTML=`<div class="between"><h2>Posiciones</h2><span class="mut small">${Object.keys(K.pos).length+cortosDe(vCta).length}</span></div>`+(filasPos(vCta)+filasCfd(vCta)||`<div class="vacio">${vCta?esc(NCTA[vCta])+' no tiene posiciones todavía.':'Aún no tienes posiciones.<br>Busca un valor en <b>Mercado</b> y cómpralo.'}</div>`);
-}
+    <div class="num ${cls(g)}" style="font-weight:700">${g>=0?'+':''}${eur(g)} (${pct(g*100/(S.depositos||1))}) en total</div>
+    <div class="kpis"><div><span>Hoy</span><b class="${cls(r.dia)}">${r.dia>=0?'+':''}${eur(r.dia)}</b></div><div><span>Disponible</span><b>${eur(r.disponible)}</b></div><div><span>Invertido</span><b>${eur(r.largo)}</b></div></div>
+    ${r.reservado?`<div class="small" style="color:#b9cde0;margin-top:8px">${eur(r.reservado)} reservados para órdenes de compra pendientes.</div>`:''}`;
+  $('posCard').innerHTML=`<div class="between"><h2>Posiciones</h2><span class="mut small">${Object.keys(S.pos).length}</span></div>`+(filasPos('')||'<div class="vacio">Aún no tienes posiciones.<br>Busca un valor en <b>Mercado</b> y cómpralo.</div>')}
 $('posCard').onclick=e=>{const it=e.target.closest('.it');if(it)abrirGrafico(it.dataset.sym)};
 
 /* ================= Vista Mercado ================= */
@@ -914,7 +926,7 @@ const AYUDA={mercado:'Se ejecuta al precio del momento. Si el mercado está cerr
   stop:'Se activa cuando el precio toca el nivel y entonces se ejecuta a mercado. Sirve para cortar pérdidas o para entrar en una rotura.',
   stoplim:'Al tocar el nivel de activación se convierte en una orden limitada a tu precio límite. Protege del deslizamiento, pero puede quedarse sin ejecutar.',
   trailing:'Sigue al precio a la distancia que marques. Para vender: sube con el precio y salta si cae esa distancia desde el máximo.'};
-function abrirOrden(sym,lado){const i=S.info[sym]||{},con=propias().filter(c=>c&&cantidad(sym,c)>0);O={sym,lado,uni:'acc',val:'gtc',con,vende:con.includes(vCta)?vCta:cantidad(sym)>0||!con.length?'':con[0]};O.cta=lado==='venta'?O.vende:'';
+function abrirOrden(sym,lado){const i=S.info[sym]||{},con=propias().filter(c=>c&&cantidad(sym,c)>0);O={sym,lado,uni:'acc',val:'gtc',con,vende:con.includes(ctaVista())?ctaVista():cantidad(sym)>0||!con.length?'':con[0]};O.cta=lado==='venta'?O.vende:'';
   $('oCta').innerHTML=['',...con].map(c=>`<option value="${c}">${esc(NCTA[c])}</option>`).join('');$('oCta').value=O.vende;
   $('oSym').textContent=sym;$('oNom').textContent=i.nombre||'';$('oPx').innerHTML=i.precio!=null?money(i.precio,i.mon):'';
   ['oCant','oLim','oStop','oSL','oTP','oNota','pPrecio'].forEach(id=>$(id).value='');$('oTrail').value=8;$('oMet').innerHTML='<option value="">Sin método</option>'+metodos().map(m=>`<option value="${m.id}">${esc(m.nombre)}</option>`).join('');$('pFecha').value='';$('oTipo').value='mercado';
@@ -1100,10 +1112,16 @@ $('diag').onclick=async()=>{const res=$('diagRes'),lin=[];const pinta=f=>res.inn
 $('forzarAct').onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)if(r.scope.includes('/Bolsa'))await r.unregister();const ks=await caches.keys();for(const k of ks)if(k.startsWith('bolsa-v'))await caches.delete(k)}catch(e){}location.reload()};
 
 /* ================= Navegación ================= */
-const TIT={vCar:'Cartera',vMer:'Mercado',vOrd:'Órdenes',vRes:'Resultados',vMet:'Sistema',vCor:'Cortos CFD',vMot:'Tres Motores',vReb:'Rebote',vFun:'Fundamental',vAju:'Ajustes'};
-function show(v){if(v==='vMer'&&!act)setTimeout(()=>actualizar(false),50);document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('tit').textContent=TIT[v];renderAll();scrollTo(0,0)}
-document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};$('bAju').onclick=()=>show('vAju');
-function renderAll(){renderCar();renderOrd();if($('vMer').classList.contains('on'))renderMer();if($('vRes').classList.contains('on'))renderRes();if($('vAju').classList.contains('on'))renderAju();if($('vMet').classList.contains('on')){renderMet();renderSis()}if($('vCor').classList.contains('on'))renderCortos();if($('vMot').classList.contains('on'))renderMot();if($('vReb').classList.contains('on'))renderReb();if($('vFun').classList.contains('on'))renderFun()}
+const TIT={vCar:'Cartera',vMer:'Mercado',vOrd:'Órdenes',vRes:'Resultados',vMts:'Métodos',vMet:'Sistema',vCor:'Cortos CFD',vMot:'Tres Motores',vReb:'Rebote',vFun:'Fundamental',vAju:'Ajustes'};
+let pila=['vCar']; // la pantalla de la barra en la que estás y las que has abierto desde ella
+function show(v){
+  if(v==='vMer'&&!act)setTimeout(()=>actualizar(false),50);
+  const b=!!document.querySelector(`nav .b[data-v="${v}"]`),i=pila.indexOf(v),t=b||v==='vAju'?v:'vMts',priv=v===vistaPriv();pila=b?[v]:i<0?[...pila,v]:pila.slice(0,i+1);
+  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v||x.id==='vDet'&&priv&&!!NCTA[CTA_MOD]));
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.v===v||x.dataset.v===t));
+  $('bAtras').style.display=b?'none':'';$('tit').textContent=v==='vDet'?NCTA[detC]:TIT[v]||(priv?nomB(botPriv()):'');renderAll();scrollTo(0,0)}
+document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};$('bAju').onclick=()=>show('vAju');$('bAtras').onclick=()=>show(pila[pila.length-2]||'vMts');
+function renderAll(){renderCar();renderOrd();const P={vMer:renderMer,vRes:renderRes,vAju:renderAju,vMts:renderMts,vDet:renderDet,vMet:()=>{renderMet();renderSis()},vCor:renderCortos,vMot:renderMot,vReb:renderReb,vFun:renderFun};for(const v in P)if($(v).classList.contains('on'))P[v]()}
 $('bAct').onclick=()=>actualizar(true);
 
 
@@ -1126,10 +1144,11 @@ $('bAct').onclick=()=>actualizar(true);
 <script src="modulo.js"></script>
 <script src="vista-avisos.js"></script>
 <script src="extras.js"></script>
+<script src="vista-cuentas.js"></script>
 <script>
 /* ================= Arranque ================= */
 load();
-{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('El aviso de la noche se queda guardado aquí, en Cartera'),600);localStorage.setItem('bolsa_ver',APP_VER);localStorage.removeItem('bolsa_sistema')}} // hasta la versión 17 llevaba su cuenta GitHub
+{const v=localStorage.getItem('bolsa_ver');if(v!==APP_VER){if(v||localStorage.getItem(KEY))setTimeout(()=>toast('Nuevo: todas las cuentas en Cartera y los métodos en su pestaña'),600);localStorage.setItem('bolsa_ver',APP_VER);localStorage.removeItem('bolsa_sistema')}} // hasta la versión 17 llevaba su cuenta GitHub
 leeNov();if(!S.hist.length)foto();cargarModulo();renderAll();pintaEstado();
 if(location.hash==='#aviso')abreAviso();else actualizar(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(S.ult||0)>2*6e4)actualizar(false)});
